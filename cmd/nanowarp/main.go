@@ -69,6 +69,10 @@ var experiment = flag.Int("experiment", 0, "DON'T USE: run a `number`ed experime
 var notriple = flag.Int("triplefix", 0, `Behavior of limiting of local group delay.`)
 var nfft = flag.Int("nfft", 3600, "Base window size at 48000 Hz sample rate.")
 var tl = flag.Int("tl", 6, "Transient length in frames.")
+var th = flag.Int("th", 5, `Minimum amount of frequency bins a trajectory must travel in
+one frame to be destroyed.
+Lower values — more vibrato will be detected as transients.
+On 1 only steady sinusoidal trajectories will be considered tonal.`)
 
 func init() {
 	flag.Usage = func() {
@@ -154,6 +158,11 @@ Quality and behavior:
 	1 forces limiting only for anti-causal displacement.
 	2 forces limiting for all displacement.
 	Default is 0.
+  -th
+	Minimum amount of frequency bins a trajectory must travel in one frame to be destroyed.
+	Lower values — more vibrato will be detected as transients.
+	On 1 only steady sinusoidal trajectories will be considered tonal.
+	Default is 5.
 
 Utility:
   -p    Display progress bar. (default true)
@@ -320,6 +329,7 @@ func main() {
 			TriplicationFix: *notriple,
 			BaseNFFT:        *nfft,
 			TransientLength: *tl,
+			HighRidgeHeight: *th,
 		},
 	}
 
