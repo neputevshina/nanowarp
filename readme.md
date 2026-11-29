@@ -104,28 +104,21 @@ but currently sounds best on audio data with aforementioned parameters.
 
 ## Notes and todo
 - [ ] Parallel detection and warping.
-- [ ] PFFFT with pkg.go.dev/simd and assembler SSE3 fallback. Remove all Cgo code.
-- [ ] Custom resampler.
+- [ ] PFFFT with pkg.go.dev/simd and assembler SSE3 fallback. 
+      Remove all Cgo code. Extract to an independent repo.
+- [ ] Phasor-driven resampler for pitch shifting.
 - [ ] AIFF support in dspio/wavio. Difference with WAV is only in byte order and some headers.
 - [ ] Save and reuse lookahead FFT result to conserve resources.
 - [ ] Give PGHI LGD-limited magnitudes if LGD limiter is enabled. Make stretched spectrogram plausible
       by correctly shaping the $|\nabla\varphi|$ and multiplying it with $|X|$.
+- [ ] Calibrate warper's base nfft and partial derivative formulas. Again.
+- [ ] Input NaN detection and removal.
+- [ ] Extract dspio/wavio to an independent package.
+- [ ] Hypothesis: OfflineGrainReader and OfflineToOfflineGrainWriter to be removed. 
+      Plain GrainReader and RegularToOfflineGrainWriter can be paired.
 -----
 - Idea: harmonic phase locking. Propagate phase vertically from detected ridges by harmonics. Dilated 
   traces (-if) will work perfectly for that.
-- TODO: Rewrite PFFFT to Go ~~SIMD intrinsics~~ assembler. This way dysfunctional desktop platforms won't hurt 
-  users of dependent libraries and cmd/nanowarp.
-  - ~~The relevant code is in pffft/, with AI-overgenerated regression tests slop.
-    In its current state, Go compiler is not yet ready for that kind of job, since it
-    generates AVX instructions even for code that was initially written for SSE2.
-    Most likely it will be possible after 1.29.~~
-  - Won't get SSE support since Go team are not going to support ISAs lower than AVX.
-    The next plan is to rewrite most parts (butterfly routines) of PFFFT to assembler and use
-    Cgo (or that code) as a fallback.
-- TODO: Calibrate warper's base nfft and partial derivative formulas. Again.
-- TODO: Input NaN detection and removal.
-- TODO: Extract dspio/wavio to an independent package.
-  - Same with pffft bindings.
 - For “Terawarp”:
   - ~~TODO: Abuse [sliCQ](https://arxiv.org/pdf/1210.0084). Invent PGHI for graphs, as what original 
     authors propose for that case is just interpolating in per-sample domain.~~
@@ -145,8 +138,6 @@ but currently sounds best on audio data with aforementioned parameters.
   - Resynth the non-clip audio using PVDR. Phase mix reverse tails by propagated ridge between clips. 
     Extract PVDR harmonic from HPSS percussive by taste. Reset the phase on clips (will have UV' of 1)
 - Currently used onset detector is very good but this thing can always be improved. Please fix guitars.
-- Hypothesis: OfflineGrainReader and OfflineToOfflineGrainWriter to be removed. 
-  Plain GrainReader and RegularToOfflineGrainWriter can be paired.
 - We need a regression testing GitHub CI.
 - Resamplers: https://codeberg.org/BillyDM/awesome-audio-dsp/src/branch/main/content/deip.pdf
 - Formant shifting must be implemented after streaming and pitch shifting.
@@ -167,7 +158,7 @@ but currently sounds best on audio data with aforementioned parameters.
 
 ## Known issues
 - It really hates detecting transients in guitars. Bass guitars too. Expect smudged attacks sometimes.
-- Interruptions on speedups. Most noticeable on full songs without drums and long vocals, like *Макsим — Отпускаю*.
+- Interruptions. Most noticeable on speedups of full songs without drums and long vocals, like *Макsим — Отпускаю* to 0.75x.
 - On default -tl: tempo swinging due to large transient bypass size. Try *monica.com — frog* at the end.
 - On small -tl: microtransient sharpness losses on tonal material. Pure vocals are totally smudged. 
   Comically bad result on fast-tempo cymbals (e.g. *TOMORA — SOMEWHERE ELSE* ca. 2:50), 
