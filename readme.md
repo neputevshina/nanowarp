@@ -108,6 +108,8 @@ but currently sounds best on audio data with aforementioned parameters.
 - [ ] Custom resampler.
 - [ ] AIFF support in dspio/wavio. Difference with WAV is only in byte order and some headers.
 - [ ] Save and reuse lookahead FFT result to conserve resources.
+- [ ] Give PGHI LGD-limited magnitudes if LGD limiter is enabled. Make stretched spectrogram plausible
+      by correctly shaping the $|\nabla\varphi|$ and multiplying it with $|X|$.
 -----
 - Idea: harmonic phase locking. Propagate phase vertically from detected ridges by harmonics. Dilated 
   traces (-if) will work perfectly for that.
