@@ -110,9 +110,10 @@ type Hyperparams struct {
 	// Will make the sound thinner, but for some material this is preferrable.
 	//
 	// -1 fully disables it.
-	// 0 same as 2 but for coefficients greater than 4.
+	// 0 fully disables it too.
 	// 1 forces limiting only for anti-causal displacement.
 	// 2 forces limiting for all displacement.
+	// 3 same as 2 but for coefficients greater than 4.
 	TriplicationFix int
 
 	// Base window size in samples at 48000 Hz. The true value is corrected for input sample rate.

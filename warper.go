@@ -278,6 +278,8 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, stretch, snominal float
 		case -1:
 			zeroout = false
 		case 0:
+			zeroout = false
+		case 3:
 			if stretch >= 4 {
 				zeroout = bothcausal
 			} else {
