@@ -150,15 +150,12 @@ func (e *Encoder) WriteRiffChunk(fourcc [4]byte, src io.Reader) error {
 
 // WriteInfo writes LIST INFO section, storing the information about music
 // inside the file.
-// Despite it accepting a map from FourCC to multiple sections, it writes only
-// one section per each FourCC, concatenating each chunk of data with \n, because
-// having more than one subsection of each type in INFO is non-standard.
 //
 // WriteInfo panics if called after the first call to [Encoder.SignalWrite].
 //
 // If total number of bytes written is greater than 4 GiB,
 // WriteInfo returns [ErrOverflow].
-func (e *Encoder) WriteInfo(data map[[4]byte][]string) error {
+func (e *Encoder) WriteInfo(data map[[4]byte]string) error {
 	if e.dataseek != 0 {
 		panic(`can't write RIFF chunk after sample data has started being written`)
 	}
@@ -174,7 +171,7 @@ func (e *Encoder) WriteInfo(data map[[4]byte][]string) error {
 	}
 	n, err = e.wr.Write([]byte("\x00\x00\x00\x00INFO"))
 	for tag, d := range data {
-		err = e.WriteRiffChunk(tag, strings.NewReader(strings.Join(d, "\n")))
+		err = e.WriteRiffChunk(tag, strings.NewReader(d))
 	}
 	total, err := e.wr.Seek(0, io.SeekCurrent)
 	if err != nil {

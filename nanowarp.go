@@ -230,6 +230,73 @@ func (n *Nanowarp) Process(r dspio.GrainReadSeeker, w dspio.SignalWriter, nomina
 	n.warper.process(r, grw, phasor, nominal, pitch)
 }
 
+// Project detects transients in a stream and returns a rescaled to the original length stretch coefficient
+// envelope plan.
+func (n *Nanowarp) Project(r dspio.GrainReadSeeker, nominal *Phasor, pitch *Envelope) (coeffs *Envelope) {
+	phasor := nominal
+	if n.opts.Resets > -2 {
+		po, pi := dspio.GoPipe(2)
+		wg := sync.WaitGroup{}
+		wg.Add(3)
+		sam := make([]Onset, 0)
+		onsc := make(chan Onset)
+		go func() {
+			defer wg.Done()
+			err := n.detector.noveltyCurveProcess(r, pi)
+			if err != nil {
+				panic(err)
+			}
+			pi.Close()
+		}()
+		go func() {
+			defer wg.Done()
+			err := n.detector.dilatePeakSelectProcess(po, nil, onsc)
+			if err != nil {
+				panic(err)
+			}
+		}()
+		go func() {
+			filelen := 0.
+
+			l, ok := r.(Lengther)
+			if ok {
+				filelen = float64(l.Length())
+			}
+
+			defer wg.Done()
+			for o := range onsc {
+				if n.opts.Progress != nil {
+					if !ok {
+						filelen = o.I
+					}
+					n.opts.Progress <- Progress{
+						Current: o.I,
+						End:     filelen,
+						Process: "Analysis",
+					}
+				}
+				sam = append(sam, o)
+			}
+		}()
+		wg.Wait()
+
+		c := phasor.Clone()
+		n.bendPhasor(phasor, c, sam, pitch)
+
+		phasor = c
+	}
+
+	bps := []Breakpoint{}
+	phasor.Mutate(func(p []Phasorpoint) []Phasorpoint {
+		for _, e := range p {
+			bps = append(bps, Bp(e.I, phasor.Dy(e.J+1)))
+		}
+		return p
+	})
+	coeffs, _ = NewEnvelope(bps)
+	return
+}
+
 func (n *Nanowarp) bendPhasor(old, new *Phasor, onsets []Onset, pitch *Envelope) {
 	tsa := n.warper.hop * n.opts.TransientLength
 	for k := 0; k < len(onsets)-1; k++ {
@@ -264,7 +331,10 @@ func (n *Nanowarp) bendPhasor(old, new *Phasor, onsets []Onset, pitch *Envelope)
 			x, _ := math.Modf(r * old.Dx(i) / hop)
 			r = max(x, 1) * hop
 		}
-		sr := r * twelveedo(pitch.Sample(j)) // Scale the resampled speed
+		sr := r
+		if pitch != nil {
+			sr = r * twelveedo(pitch.Sample(j)) // Scale the resampled speed
+		}
 		a, b := new.Between(i-r), new.Between(i+r)
 		new.Mutate(func(f []Phasorpoint) []Phasorpoint {
 			if a != b {

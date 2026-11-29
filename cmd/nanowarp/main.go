@@ -19,6 +19,7 @@ import (
 	"runtime/pprof"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/neputevshina/nanowarp"
 	"github.com/neputevshina/nanowarp/dspio/wavio"
@@ -73,6 +74,7 @@ var th = flag.Int("th", 5, `Minimum amount of frequency bins a trajectory must t
 one frame to be destroyed.
 Lower values — more vibrato will be detected as transients.
 On 1 only steady sinusoidal trajectories will be considered tonal.`)
+var project = flag.Bool("project", false, `Output tab-separated envelope of stretch coefficients for the input audio to stdout.`)
 
 func init() {
 	flag.Usage = func() {
@@ -172,6 +174,8 @@ Debug:
 	Write cpu profile to file.
   -onsets
 	Output displaced onsets only.
+  -project
+  	Output tab-separated envelope of stretch coefficients for the input audio to stdout.
   -experiment number
 	DON'T USE: run a numbered experiment instead of nanowarp.
   -flac string
@@ -289,6 +293,57 @@ func main() {
 		panic(err)
 	}
 
+	var pch chan nanowarp.Progress
+	if *progress {
+		pch = make(chan nanowarp.Progress)
+	}
+	opts := nanowarp.Options{
+		Onsets:   *onsets,
+		Quality:  *q,
+		Resets:   *resets,
+		Progress: pch,
+		Hyperparams: nanowarp.Hyperparams{
+			PickingMs:       *poolms,
+			ScalePool:       false,
+			InfluenceRadius: *ifr,
+			LongRidgeLength: *ri,
+			TriplicationFix: *notriple,
+			BaseNFFT:        *nfft,
+			TransientLength: *tl,
+			HighRidgeHeight: *th,
+		},
+	}
+
+	var exit chan struct{}
+	if *progress {
+		exit = make(chan struct{})
+		pb := startProgress(os.Stderr)
+		go func() {
+			for bp := range pch {
+				pb.Set(bp.Current, bp.End)
+				fmt.Fprint(os.Stderr, " ", bp.Process)
+			}
+			fmt.Fprintln(os.Stderr)
+			exit <- struct{}{}
+		}()
+	}
+
+	tsm := nanowarp.New(props.Samplerate, props.Nch, opts)
+
+	// Analysis, not warping.
+	if *project {
+		wsr.Rewind()
+		nvlp := tsm.Project(&withlength{wsr}, phasor, nil)
+		nvlp.Mutate(func(bs []nanowarp.Breakpoint) []nanowarp.Breakpoint {
+			for _, b := range bs {
+				fmt.Printf("%d\t%f\n", uint64(b.J), 1/b.V)
+			}
+			return bs
+		})
+
+		os.Exit(0)
+	}
+
 	// Open the temporary output and delete it if interrupted.
 	outfile, err := os.CreateTemp(path.Dir(*foutput), "~nanowarp_*.wav.part")
 	untmp := func() {
@@ -312,65 +367,35 @@ func main() {
 		panic(err)
 	}
 
-	var pch chan nanowarp.Progress
-	if *progress {
-		pch = make(chan nanowarp.Progress)
-	}
-	opts := nanowarp.Options{
-		Onsets:   *onsets,
-		Quality:  *q,
-		Resets:   *resets,
-		Progress: pch,
-		Hyperparams: nanowarp.Hyperparams{
-			PickingMs:       *poolms,
-			ScalePool:       false,
-			InfluenceRadius: *ifr,
-			LongRidgeLength: *ri,
-			TriplicationFix: *notriple,
-			BaseNFFT:        *nfft,
-			TransientLength: *tl,
-			HighRidgeHeight: *th,
-		},
-	}
+	if !*project {
+		// Check if the file was warped before by us, give a warning.
+		info, err := wsr.InfoChunk()
+		if err != nil {
+			panic(err)
+		}
+		if enc := info[[4]byte{'I', 'S', 'F', 'T'}]; strings.Contains(enc, "nanowarp") {
+			fmt.Fprintln(os.Stderr, `Warning: this file was already processed with`, enc)
+		}
 
-	// Write process information to output.
-	buildinfo, _ := debug.ReadBuildInfo()
-	isft := fmt.Sprint(`nanowarp `, buildinfo.Main.Version)
-	bs, err := json.Marshal(opts)
-	if err != nil {
-		panic(err)
-	}
-	err = wsw.WriteInfo(map[[4]byte][]string{
-		{'I', 'S', 'F', 'T'}: {isft},
-		{'I', 'C', 'M', 'T'}: {string(bs)},
-	})
-	if err != nil {
-		panic(err)
+		// Write process information to output.
+		buildinfo, _ := debug.ReadBuildInfo()
+		isft := fmt.Sprint(`nanowarp `, buildinfo.Main.Version)
+		bs, err := json.Marshal(opts)
+		if err != nil {
+			panic(err)
+		}
+		err = wsw.WriteInfo(map[[4]byte]string{
+			{'I', 'S', 'F', 'T'}: isft,
+			{'I', 'C', 'M', 'T'}: string(bs),
+		})
+		if err != nil {
+			panic(err)
+		}
 	}
 
 	// Warping.
 	wsr.Rewind()
-	tsm := nanowarp.New(props.Samplerate, props.Nch, opts)
-
-	var exit chan struct{}
-	if *progress {
-		exit = make(chan struct{})
-		pb := startProgress(os.Stderr)
-		go func() {
-			for bp := range pch {
-				pb.Set(bp.Current, bp.End)
-				fmt.Fprint(os.Stderr, " ", bp.Process)
-				// if bp.Process == `Warping` {
-				// 	fmt.Fprintf(os.Stderr, ", Harshness: %.2f%%", float64(bp.HarshFrames)/float64(bp.HarshFrames+bp.SmoothFrames)*100)
-				// }
-			}
-			fmt.Fprintln(os.Stderr)
-			exit <- struct{}{}
-		}()
-	}
-
-	e, _ := nanowarp.NewEnvelope([]nanowarp.Breakpoint{nanowarp.Bp(0, 0)})
-	tsm.Process(&withlength{wsr}, wsw, phasor, e)
+	tsm.Process(&withlength{wsr}, wsw, phasor, nil)
 
 	err = wsw.Close()
 	if err != nil {

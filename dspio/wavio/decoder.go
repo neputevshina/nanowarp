@@ -296,13 +296,15 @@ func decodeFloat[T constraints.Float](r *Decoder, bbuf []byte, buf [][]float64) 
 // InfoChunk reads the INFO chunk from the file if there is one.
 // If chunk is not found, data is nil.
 //
-// InfoChunk assumes that there is none or only one INFO chunk in a file, but could be many chunks inside of it.
+// InfoChunk assumes that there is none or only one INFO chunk in a file,
+// but could be many chunks with the same tag inside of it.
+// In this case, it joins all of the chunks with a line break into resulting string.
 //
 // If finished without error, it automatically rewinds r after reading the chunk.
 //
 // More advanced user might consider reading ID3 tags from files.
 // Those can be read manually using chunk pointer information in r.Headermap.
-func (r *Decoder) InfoChunk() (data map[[4]byte][]string, err error) {
+func (r *Decoder) InfoChunk() (data map[[4]byte]string, err error) {
 	siz := int64(0)
 	for _, m := range r.Headermap {
 		siz = int64(m.Size)
@@ -325,7 +327,7 @@ func (r *Decoder) InfoChunk() (data map[[4]byte][]string, err error) {
 	return nil, r.Rewind()
 
 found:
-	data = make(map[[4]byte][]string)
+	data = make(map[[4]byte]string)
 	for c := int64(siz) - 4; c > 0; {
 		var head riffHeader
 		err := binary.Read(r.rs, binary.LittleEndian, &head)
@@ -338,7 +340,11 @@ found:
 		if err != nil {
 			return nil, err
 		}
-		data[head.Fourcc] = append(data[head.Fourcc], string(str[:head.Cksize]))
+		if _, ok := data[head.Fourcc]; ok {
+			data[head.Fourcc] += "\n" + string(str[:head.Cksize])
+		} else {
+			data[head.Fourcc] = string(str[:head.Cksize])
+		}
 		c -= int64(even(head.Cksize))
 	}
 
