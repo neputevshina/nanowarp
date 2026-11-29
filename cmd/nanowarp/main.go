@@ -74,7 +74,7 @@ var th = flag.Int("th", 5, `Minimum amount of frequency bins a trajectory must t
 one frame to be destroyed.
 Lower values — more vibrato will be detected as transients.
 On 1 only steady sinusoidal trajectories will be considered tonal.`)
-var project = flag.Bool("project", false, `Output tab-separated envelope of stretch coefficients for the input audio to stdout.`)
+var project = flag.String("project", "", `Output tab-separated envelope of stretch coefficients for the input audio to stdout.`)
 
 func init() {
 	flag.Usage = func() {
@@ -174,8 +174,10 @@ Debug:
 	Write cpu profile to file.
   -onsets
 	Output displaced onsets only.
-  -project
-  	Output tab-separated envelope of stretch coefficients for the input audio to stdout.
+  -project string
+  	Output tab-separated envelope of stretch coefficients to stdout.
+  	If “i”, will output in input (non-warped) timescale, if “o” will 
+  	output in warped timescale for a stretched audio.
   -experiment number
 	DON'T USE: run a numbered experiment instead of nanowarp.
   -flac string
@@ -331,9 +333,12 @@ func main() {
 	tsm := nanowarp.New(props.Samplerate, props.Nch, opts)
 
 	// Analysis, not warping.
-	if *project {
+	if *project != `` {
+		if *project != `i` && *project != `o` {
+			panic(`-project can be only “i” or “o”`)
+		}
 		wsr.Rewind()
-		nvlp := tsm.Project(&withlength{wsr}, phasor, nil)
+		nvlp := tsm.Project(&withlength{wsr}, phasor, nil, *project == `o`)
 		nvlp.Mutate(func(bs []nanowarp.Breakpoint) []nanowarp.Breakpoint {
 			for _, b := range bs {
 				fmt.Printf("%d\t%f\n", uint64(b.J), 1/b.V)
@@ -367,30 +372,28 @@ func main() {
 		panic(err)
 	}
 
-	if !*project {
-		// Check if the file was warped before by us, give a warning.
-		info, err := wsr.InfoChunk()
-		if err != nil {
-			panic(err)
-		}
-		if enc := info[[4]byte{'I', 'S', 'F', 'T'}]; strings.Contains(enc, "nanowarp") {
-			fmt.Fprintln(os.Stderr, `Warning: this file was already processed with`, enc)
-		}
+	// Check if the file was warped before by us, give a warning.
+	info, err := wsr.InfoChunk()
+	if err != nil {
+		panic(err)
+	}
+	if enc := info[[4]byte{'I', 'S', 'F', 'T'}]; strings.Contains(enc, "nanowarp") {
+		fmt.Fprintln(os.Stderr, `Warning: this file was already processed with`, enc)
+	}
 
-		// Write process information to output.
-		buildinfo, _ := debug.ReadBuildInfo()
-		isft := fmt.Sprint(`nanowarp `, buildinfo.Main.Version)
-		bs, err := json.Marshal(opts)
-		if err != nil {
-			panic(err)
-		}
-		err = wsw.WriteInfo(map[[4]byte]string{
-			{'I', 'S', 'F', 'T'}: isft,
-			{'I', 'C', 'M', 'T'}: string(bs),
-		})
-		if err != nil {
-			panic(err)
-		}
+	// Write process information to output.
+	buildinfo, _ := debug.ReadBuildInfo()
+	isft := fmt.Sprint(`nanowarp `, buildinfo.Main.Version)
+	bs, err := json.Marshal(opts)
+	if err != nil {
+		panic(err)
+	}
+	err = wsw.WriteInfo(map[[4]byte]string{
+		{'I', 'S', 'F', 'T'}: isft,
+		{'I', 'C', 'M', 'T'}: string(bs),
+	})
+	if err != nil {
+		panic(err)
 	}
 
 	// Warping.

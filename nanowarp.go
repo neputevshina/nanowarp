@@ -232,7 +232,7 @@ func (n *Nanowarp) Process(r dspio.GrainReadSeeker, w dspio.SignalWriter, nomina
 
 // Project detects transients in a stream and returns a rescaled to the original length stretch coefficient
 // envelope plan.
-func (n *Nanowarp) Project(r dspio.GrainReadSeeker, nominal *Phasor, pitch *Envelope) (coeffs *Envelope) {
+func (n *Nanowarp) Project(r dspio.GrainReadSeeker, nominal *Phasor, pitch *Envelope, outputTimescale bool) (coeffs *Envelope) {
 	phasor := nominal
 	if n.opts.Resets > -2 {
 		po, pi := dspio.GoPipe(2)
@@ -289,7 +289,11 @@ func (n *Nanowarp) Project(r dspio.GrainReadSeeker, nominal *Phasor, pitch *Enve
 	bps := []Breakpoint{}
 	phasor.Mutate(func(p []Phasorpoint) []Phasorpoint {
 		for _, e := range p {
-			bps = append(bps, Bp(e.I, phasor.Dy(e.J+1)))
+			if outputTimescale {
+				bps = append(bps, Bp(e.J, phasor.Dy(e.J+1)))
+			} else {
+				bps = append(bps, Bp(e.I, phasor.Dy(e.J+1)))
+			}
 		}
 		return p
 	})
