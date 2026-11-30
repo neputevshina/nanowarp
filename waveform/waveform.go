@@ -28,7 +28,7 @@ func Dump(b []float64) error {
 	return DumpWriter(nil, os.Stderr, b)
 }
 
-// DumpWrited prints the waveform of the audio to out.
+// DumpWriter prints the waveform of the audio to out.
 func DumpWriter(prr error, out io.Writer, bo []float64) error {
 	b := slices.Clone(bo)[:0]
 

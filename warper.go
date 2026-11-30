@@ -8,7 +8,7 @@ import (
 	"slices"
 
 	"github.com/neputevshina/nanowarp/dspio"
-	"github.com/neputevshina/nanowarp/pffft"
+	"github.com/neputevshina/pffft"
 	"gonum.org/v1/gonum/cmplxs"
 	"gonum.org/v1/gonum/floats"
 )
@@ -88,7 +88,7 @@ func warperNew(nbuf, osamp, nch int, nanowarp *Nanowarp) (n *warper) {
 	n.norm = float64(nfft) * float64(n.olap) * n.wgain
 
 	n.heap = make(hp, n.nbins)
-	n.fft = pffft.New(nfft)
+	n.fft = pffft.NewFFT(nfft)
 	n.heap = make(hp, 2*n.nbins) // 2 for future and past.
 	n.parrows = make([][2]int, 0, n.nbins)
 	n.arrows = slices.Clone(n.parrows)

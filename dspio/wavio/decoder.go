@@ -215,7 +215,7 @@ func (r *Decoder) SignalRead(prr error, buf [][]float64) (n int, err error) {
 
 var _ dspio.GrainSeeker = &Decoder{}
 
-// GrainSeek reads a grain of given size from file at specified offset in samples.
+// GrainSeek reads a grain of given size from file at specified left-aligned offset in samples.
 //
 // If len(buf) is 0, GrainSeek sets the seek position in a file so sample with index 0 of next SignalRead
 // will be at offset.

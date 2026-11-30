@@ -219,21 +219,21 @@ func (w *GrainWriter) NchWrite() int { return w.nch }
 
 var _ SignalWriter = &GrainWriter{}
 
-// GrainSeeker allows to read a grain of size number of multichannel samples,
-// from the input at the given offset from the start of the input.
+// GrainSeeker allows to read a grain of size number of multichannel samples
+// from the input at the given left-aligned offset from the start of the input.
+// Left-aligned means that offset corresponds to index 0 of the grain.
 //
-// GrainSeeker maintains its internal buffer and returns the slice of it.
-//
-// TODO Standardize internal buffer size.
+// TODO Probably it's a good idea to allow specifying grain alignment in samples.
 type GrainSeeker interface {
 	NchRead() int
 	GrainSeek(prr error, offset int64, out [][]float64) error
-	// Why not (buf [][]float64, newoffset int64, err error)?
+	// Why not (newoffset int64, err error)?
 	//
 	// Grain reading is either always done with some constant overlap
 	// like in FFT, or with the phase ramp signal, directly corresponding
 	// to the index of read sample, like in grain synthesis or
 	// time scale modification.
+	// Both of these patterns of usage don't need the returned newoffset value.
 }
 
 // GrainReadSeeker implements both SignalReader and GrainSeeker

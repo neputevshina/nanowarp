@@ -7,7 +7,7 @@ import (
 	"slices"
 
 	"github.com/neputevshina/nanowarp/dspio"
-	"github.com/neputevshina/nanowarp/pffft"
+	"github.com/neputevshina/pffft"
 )
 
 type detector struct {
@@ -50,7 +50,7 @@ func detectorNew(nfft, fs, nch int, onsetevery int) (n *detector) {
 	copy(n.a.Wr, n.a.Wf)
 	slices.Reverse(n.a.Wr)
 
-	n.fft = pffft.New(nfft)
+	n.fft = pffft.NewFFT(nfft)
 
 	tsa := int(onsetevery) * n.fs / 1000
 	n.m = mediatorNew[float64, bang](tsa+1, tsa+1, 1)
