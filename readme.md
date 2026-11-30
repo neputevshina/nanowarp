@@ -116,6 +116,7 @@ but currently sounds best on audio data with aforementioned parameters.
 - [ ] Extract dspio/wavio to an independent package.
 - [ ] Hypothesis: OfflineGrainReader and OfflineToOfflineGrainWriter to be removed. 
       Plain GrainReader and RegularToOfflineGrainWriter can be paired.
+- [ ] [Use a better H for PGHI.](https://arxiv.org/pdf/2604.25681)
 -----
 - Idea: harmonic phase locking. Propagate phase vertically from detected ridges by harmonics. Dilated 
   traces (-if) will work perfectly for that.
