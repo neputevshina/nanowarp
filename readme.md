@@ -104,8 +104,6 @@ but currently sounds best on audio data with aforementioned parameters.
 
 ## Notes and todo
 - [ ] Parallel detection and warping.
-- [x] PFFFT with pkg.go.dev/simd and assembler SSE3 fallback. 
-      Remove all Cgo code. Extract to an independent repo.
 - [ ] Phasor-driven resampler for pitch shifting.
 - [ ] AIFF support in dspio/wavio. Difference with WAV is only in byte order and some headers.
 - [ ] Save and reuse lookahead FFT result to conserve resources.
