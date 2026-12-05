@@ -126,7 +126,6 @@ func (n *detector) dilatePeakSelectProcess(ar dspio.SignalReader, aw dspio.Signa
 	for {
 		_, err := gr.SignalRead(nil, gs)
 		if err != nil {
-			// FIXME Last transient in a track can be dropped.
 			if err == io.EOF {
 				err = nil
 			}

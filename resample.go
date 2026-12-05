@@ -7,10 +7,10 @@ import (
 	"github.com/neputevshina/nanowarp/dspio"
 )
 
-// Stupid 6-sample B-spline interpolator.
+// ResampleProcess is a stupid 6-sample B-spline interpolator.
 // Even without upsampling.
-func resampleProcess(rd dspio.SignalReader, wr dspio.SignalWriter, phasor *Phasor) error {
-	const blocksize = 1024
+func ResampleProcess(rd dspio.SignalReader, wr dspio.SignalWriter, phasor *Phasor) error {
+	const blocksize = 1024 - 3
 	const maxstretch = 32
 
 	inc, outc := 0.0, 0.0
@@ -19,48 +19,42 @@ func resampleProcess(rd dspio.SignalReader, wr dspio.SignalWriter, phasor *Phaso
 	in := make2[float64](nch, blocksize+6)
 	out := make2[float64](nch, blocksize*maxstretch)
 	knife := make([][]float64, nch)
-	closing := false
 
-	prevblocksize := 0
+	prevblocksize := blocksize
 	var err error
 	for {
 		for ch := range nch {
-			copy(in[ch][:3], in[ch][:prevblocksize-3])
+			copy(in[ch][:3], in[ch][prevblocksize-3:])
 			knife[ch] = in[ch][3:]
 		}
 		prevblocksize, err = rd.SignalRead(nil, knife)
 		if err != nil {
 			if err == io.EOF {
-				closing = true
-			} else {
-				return err
+				err = nil
 			}
+			return err
 		}
 
 		outc = j
 		inc = phasor.ReverseSample(outc)
-		for i := inc; i < blocksize; j++ {
+		for i := inc; i-inc < float64(prevblocksize); j++ {
 			i = phasor.ReverseSample(j)
-			if outc-j > float64(len(out[0])) {
+			if j-outc > float64(len(out[0])) {
 				return dspio.ErrSpillover
 			}
 			for ch := range nch {
 				var sa [6]float64
 				// Note that we read into in[][3:], but resample from in[][0:].
-				copy(sa[:], in[ch][:prevblocksize][int(inc-i):])
-				_, x := math.Modf(inc - i)
-				out[ch][int(outc-j)] = bsplinemix(sa, x)
+				copy(sa[:], in[ch][:prevblocksize][int(i-inc):])
+				_, x := math.Modf(i - inc)
+				out[ch][int(j-outc)] = bsplinemix(sa, x)
 			}
 		}
 
 		for ch := range nch {
-			knife[ch] = out[ch][:int(outc-j+1)]
+			knife[ch] = out[ch][:int(j-outc+1)]
 		}
-
 		_, err = wr.SignalWrite(nil, knife)
-		if closing {
-			return nil
-		}
 		if err != nil {
 			return err
 		}

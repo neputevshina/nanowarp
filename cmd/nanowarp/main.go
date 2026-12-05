@@ -239,11 +239,6 @@ func main() {
 
 	inputLength := float64(props.Samples)
 
-	if *experiment != 0 {
-		// experiments(*experiment, file, *foutput)
-		panic(`no experiments today`)
-	}
-
 	// Phase ramp generation.
 	var bps []nanowarp.Phasorpoint
 	var timemapfile *os.File
@@ -396,9 +391,17 @@ func main() {
 		panic(err)
 	}
 
-	// Warping.
 	wsr.Rewind()
-	tsm.Process(&withlength{wsr}, wsw, phasor, nil)
+	if *experiment != 0 {
+		fmt.Fprintln(os.Stderr, `you have found a secret experiment! it's a resampler!`)
+		nanowarp.ResampleProcess(wsr, wsw, phasor)
+		go func() {
+			exit <- struct{}{}
+		}()
+	} else {
+		// Warping.
+		tsm.Process(&withlength{wsr}, wsw, phasor, nil)
+	}
 
 	err = wsw.Close()
 	if err != nil {
