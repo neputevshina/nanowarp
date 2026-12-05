@@ -15,7 +15,7 @@ func ResampleProcess(rd dspio.SignalReader, wr dspio.SignalWriter, phasor *Phaso
 	const blocksize = 1024
 
 	inc, outc := 0.0, 0.0
-	j := -3.
+	j := float64(-rad)
 	nch := rd.NchRead()
 	in := make2[float64](nch, blocksize+rad*2)
 	out := make2[float64](nch, blocksize*maxstretch)
@@ -39,7 +39,7 @@ func ResampleProcess(rd dspio.SignalReader, wr dspio.SignalWriter, phasor *Phaso
 		outc = j
 		inc = phasor.ReverseSample(outc)
 		i := inc
-		for ; i-inc < float64(prevblocksize); j++ {
+		for ; i-inc <= float64(prevblocksize); j++ {
 			if j-outc > float64(len(out[0])) {
 				return dspio.ErrSpillover
 			}
@@ -52,9 +52,10 @@ func ResampleProcess(rd dspio.SignalReader, wr dspio.SignalWriter, phasor *Phaso
 			}
 			i = phasor.ReverseSample(j)
 		}
+		println(j - outc)
 
 		for ch := range nch {
-			knife[ch] = out[ch][:int(j-outc-1)]
+			knife[ch] = out[ch][:int(j-outc-2)]
 		}
 		_, err = wr.SignalWrite(nil, knife)
 		if err != nil {
