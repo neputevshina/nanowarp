@@ -15,7 +15,7 @@ func ResampleProcess(rd dspio.SignalReader, wr dspio.SignalWriter, phasor *Phaso
 	const blocksize = 1024
 
 	inc, outc := 0.0, 0.0
-	j := 0.0
+	j := -3.
 	nch := rd.NchRead()
 	in := make2[float64](nch, blocksize+rad*2)
 	out := make2[float64](nch, blocksize*maxstretch)
@@ -34,11 +34,6 @@ func ResampleProcess(rd dspio.SignalReader, wr dspio.SignalWriter, phasor *Phaso
 				err = nil
 			}
 			return err
-		}
-		if j == 0 {
-			for ch := range nch {
-				fill(in[ch][:rad], in[ch][rad])
-			}
 		}
 
 		outc = j
