@@ -25,7 +25,7 @@ func ResampleProcess(rd dspio.SignalReader, wr dspio.SignalWriter, phasor *Phaso
 	var err error
 	for {
 		for ch := range nch {
-			copy(in[ch][:rad*2], in[ch][prevblocksize-rad:])
+			copy(in[ch][:rad*2], in[ch][prevblocksize:])
 			knife[ch] = in[ch][rad*2:]
 		}
 		prevblocksize, err = rd.SignalRead(nil, knife)
