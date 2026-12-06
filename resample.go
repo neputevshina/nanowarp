@@ -21,14 +21,21 @@ func ResampleProcess(rd dspio.SignalReader, wr dspio.SignalWriter, phasor *Phaso
 	out := make2[float64](nch, blocksize*maxstretch)
 	knife := make([][]float64, nch)
 
-	prevblocksize := blocksize - rad
+	prevblocksize := blocksize
 	var err error
 	for {
+		// waveform.Dump(in[0][prevblocksize-1:])
 		for ch := range nch {
-			copy(in[ch][:rad*2], in[ch][prevblocksize-rad:])
+			// [ABCDEF              GHIJKL]
+			// C = 0, D = 1
+			// G-A = rad*2 → prevblocksize = L-F = G-A
+			e := prevblocksize
+			println(prevblocksize, e, len(in[0]), len(in[ch][e:]))
+			copy(in[ch][:rad*2], in[ch][prevblocksize:])
 			knife[ch] = in[ch][rad*2:]
 		}
 		prevblocksize, err = rd.SignalRead(nil, knife)
+		// println(prevblocksize)
 		if err != nil {
 			if err == io.EOF {
 				err = nil
@@ -39,14 +46,16 @@ func ResampleProcess(rd dspio.SignalReader, wr dspio.SignalWriter, phasor *Phaso
 		outc = j
 		inc = phasor.ReverseSample(outc)
 		i := inc
-		for ; i-inc <= float64(prevblocksize); j++ {
+		for ; i-inc < float64(prevblocksize); j++ {
 			if j-outc > float64(len(out[0])) {
 				return dspio.ErrSpillover
 			}
 			for ch := range nch {
 				var sa [6]float64
-				// Note that we read into in[][rad:], but resample from in[][0:].
-				copy(sa[:], in[ch][:prevblocksize+rad][int(i-inc):])
+				// Note that our 0th sample is at in[ch][2].
+				// println(int(i - inc))
+				copy(sa[:], in[ch][:prevblocksize][int(i-inc):])
+				// waveform.Dump(sa[:])
 				_, x := math.Modf(i - inc)
 				out[ch][int(j-outc)] = bsplinemix(sa, x)
 			}

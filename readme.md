@@ -104,7 +104,9 @@ but currently sounds best on audio data with aforementioned parameters.
 
 ## Notes and todo
 - [ ] Parallel detection and warping.
-- [ ] Phasor-driven resampler for pitch shifting.
+- [x] Phasor-driven resampler for pitch shifting. (kinda done)
+- [x] Extract pffft to an independent package.
+- [ ] Remove Cgo dependency. See https://github.com/neputevshina/pffft
 - [ ] AIFF support in dspio/wavio. Difference with WAV is only in byte order and some headers.
 - [ ] Save and reuse lookahead FFT result to conserve resources.
 - [ ] Give PGHI LGD-limited magnitudes if LGD limiter is enabled. Make stretched spectrogram plausible
