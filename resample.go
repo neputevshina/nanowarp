@@ -15,7 +15,7 @@ func ResampleProcess(rd dspio.SignalReader, wr dspio.SignalWriter, phasor *Phaso
 	const blocksize = 1024
 
 	inc, outc := 0.0, 0.0
-	j := float64(-rad)
+	j := float64(-rad * 3)
 	nch := rd.NchRead()
 	in := make2[float64](nch, blocksize+rad*2)
 	out := make2[float64](nch, blocksize*maxstretch)
@@ -25,8 +25,8 @@ func ResampleProcess(rd dspio.SignalReader, wr dspio.SignalWriter, phasor *Phaso
 	var err error
 	for {
 		for ch := range nch {
-			copy(in[ch][:rad], in[ch][prevblocksize-rad:])
-			knife[ch] = in[ch][rad:]
+			copy(in[ch][:rad*2], in[ch][prevblocksize-rad:])
+			knife[ch] = in[ch][rad*2:]
 		}
 		prevblocksize, err = rd.SignalRead(nil, knife)
 		if err != nil {
@@ -45,14 +45,14 @@ func ResampleProcess(rd dspio.SignalReader, wr dspio.SignalWriter, phasor *Phaso
 			}
 			for ch := range nch {
 				var sa [6]float64
-				// Note that we read into in[][3:], but resample from in[][0:].
+				// Note that we read into in[][rad:], but resample from in[][0:].
 				copy(sa[:], in[ch][:prevblocksize+rad][int(i-inc):])
 				_, x := math.Modf(i - inc)
 				out[ch][int(j-outc)] = bsplinemix(sa, x)
 			}
 			i = phasor.ReverseSample(j)
 		}
-		println(j - outc)
+		// println(j - outc)
 
 		for ch := range nch {
 			knife[ch] = out[ch][:int(j-outc-2)]
