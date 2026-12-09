@@ -101,13 +101,16 @@ func bsplinemix(sa [6]float64, x float64) float64 {
 }
 
 // sincmix is an [nsinc]-point sinc interpolation.
+//
+// TODO Vectorize.
 func sincmix(sa [nsinc]float64, x, speed float64) (out float64) {
 	var fir [nsinc]float64
 
 	speed = max(1, speed)
 
 	f, e := math.Frexp(speed)
-	l := 1 + math.Log2(f)
+	// This is a brave approximation of 1+log2(f).
+	l := 2*f - 1
 
 	for i := range nsinc {
 		fir[i] = mix(sincs[int(x*1024)][i][e-1], sincs[int(x*1024)][i][e], l)
