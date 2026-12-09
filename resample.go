@@ -14,22 +14,23 @@ func ResampleProcess(rd dspio.SignalReader, wr dspio.SignalWriter, phasor *Phaso
 	// 	 None of this code is generated.
 	const maxstretch = 32
 	const blocksize = 1024
+	const nfilt = nsinc
 
 	inc, outc := 0.0, 0.0
 
 	j := 0.
 	nch := rd.NchRead()
 
-	in := make2[float64](nch, blocksize+6)
-	out := make2[float64](nch, (blocksize+6)*maxstretch)
+	in := make2[float64](nch, blocksize+nfilt)
+	out := make2[float64](nch, (blocksize+nfilt)*maxstretch)
 	knife := make([][]float64, nch)
 
 	var err error
 	prevblocksize := blocksize
 	for {
 		for ch := range nch {
-			copy(in[ch][:5], in[ch][prevblocksize:])
-			knife[ch] = in[ch][5:]
+			copy(in[ch][:nfilt-1], in[ch][prevblocksize:])
+			knife[ch] = in[ch][nfilt-1:]
 		}
 		prevblocksize, err = rd.SignalRead(nil, knife)
 		if err != nil {
@@ -50,10 +51,18 @@ func ResampleProcess(rd dspio.SignalReader, wr dspio.SignalWriter, phasor *Phaso
 				return dspio.ErrSpillover
 			}
 			for ch := range nch {
-				var sa [6]float64
+				var sa [nfilt]float64
 				copy(sa[:], in[ch][int(i-inc):])
+				// FIXME Occasionally, due to the nature of floating point values,
+				// x starts to oscillate in the following pattern:
+				//	0 0.5 1 0.5 0 0.5 1 0.5 0
+				// This results in some small amount of artifacts, which are not
+				// frequency-dependent, but time-dependent.
+				//
+				// B-spline does not produce such behavior simply because
+				// it is a strictly positive function.
 				_, x := math.Modf(i - inc)
-				out[ch][int(j-outc)] = bsplinemix(sa, x)
+				out[ch][int(j-outc)] = sincmix(sa, x, phasor.Dy(j))
 			}
 		}
 		inc += float64(prevblocksize)
@@ -87,4 +96,57 @@ func bsplinemix(sa [6]float64, x float64) float64 {
 	c4 := 1./24*ym2py2 - sixthym1py1 + 1./4*y(0)
 	c5 := 1./120*(y(3)-y(-2)) + 1./24*(y(-1)-y(2)) + 1./12*(y(1)-y(0))
 	return ((((c5*x+c4)*x+c3)*x+c2)*x+c1)*x + c0
+}
+
+// sincmix is an [nsinc]-point sinc interpolation.
+func sincmix(sa [nsinc]float64, x, speed float64) (out float64) {
+	var fir [nsinc]float64
+
+	speed = max(1, speed)
+
+	f, e := math.Frexp(speed)
+	l := 1 + math.Log2(f)
+
+	// TODO Cache fir
+	for i := range nsinc {
+		fir[i] = mix(sincs[e-1][int(x*1024)][i], sincs[e][int(x*1024)][i], l)
+	}
+
+	for i := range nsinc {
+		out += sa[i] * fir[i]
+	}
+	return
+}
+
+const nsinc = 30
+
+var sincs [5][1024][nsinc]float64
+
+func init() {
+	var win [nsinc]float64
+	kaiser(win[:], 3)
+
+	for j := range sincs {
+		cutoff := 1. / float64(int(1)<<j) // TODO File a compiler bug, int() should not be required
+		for i := range sincs[0] {
+			x := float64(i) / float64(len(sincs[0]))
+			acc := 0.
+			for n := range nsinc {
+				y := float64(n-(nsinc/2-1)) - x
+				sincs[j][i][n] = sinc(cutoff*y) * win[n]
+				acc += sincs[j][i][n]
+			}
+			for n := range nsinc {
+				sincs[j][i][n] /= acc
+			}
+		}
+	}
+}
+
+func sinc(x float64) float64 {
+	if x == 0 {
+		return 1
+	}
+	x *= math.Pi
+	return math.Sin(x) / x
 }

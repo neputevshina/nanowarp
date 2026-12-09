@@ -192,7 +192,7 @@ func (n *Nanowarp) Project(r dspio.GrainReadSeeker, nominal *Phasor, pitch *Enve
 
 func (n *Nanowarp) projectProcess(method string, r dspio.GrainReadSeeker, w dspio.SignalWriter, nominal *Phasor, pitch *Envelope, outputTimescale bool) (coeffs *Envelope) {
 	phasor := nominal
-	resamp := n.pitchPhasor(pitch)
+	resamp := n.integratePitch(pitch)
 	// println(resamp, phasor)
 
 	if n.opts.Resets > -2 {
@@ -242,7 +242,7 @@ func (n *Nanowarp) projectProcess(method string, r dspio.GrainReadSeeker, w dspi
 		wg.Wait()
 
 		c := phasor.Clone()
-		n.bendPhasor(phasor, resamp, c, sam, pitch)
+		n.bendPhasor(phasor, resamp, c, sam)
 
 		phasor = c
 	}

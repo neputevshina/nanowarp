@@ -5,7 +5,7 @@ import (
 	"slices"
 )
 
-func (n *Nanowarp) pitchPhasor(pitch *Envelope) *Phasor {
+func (n *Nanowarp) integratePitch(pitch *Envelope) *Phasor {
 	i := 0.
 	pps := []Phasorpoint{Pp(0, 0)}
 	p := pitch.elems
@@ -18,7 +18,7 @@ func (n *Nanowarp) pitchPhasor(pitch *Envelope) *Phasor {
 	return ph
 }
 
-func (n *Nanowarp) bendPhasor(old, ppitch, new *Phasor, onsets []Onset, epitch *Envelope) {
+func (n *Nanowarp) bendPhasor(old, ppitch, new *Phasor, onsets []Onset) {
 	tsa := n.warper.hop * n.opts.TransientLength
 	for k := 0; k < len(onsets)-1; k++ {
 		a := onsets[k]
