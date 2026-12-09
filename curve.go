@@ -16,6 +16,7 @@ const (
 	TweenZoh Tween = iota
 	// Linear segment.
 	TweenLinear
+	ntween
 )
 
 // ErrNonMonotonicPhasor is the error returned when the given [Phasor] is not monotonic when a monotonic one is expected.
@@ -68,6 +69,15 @@ type Breakpoint struct {
 // Bp is a quick constructor for a [Breakpoint].
 func Bp(j, value float64) Breakpoint { return Breakpoint{J: j, V: value} }
 
+// T changes Tween of a breakpoint.
+func (bp Breakpoint) T(t Tween) Breakpoint {
+	if t >= ntween {
+		panic(`nanowarp: incorrect tween value`)
+	}
+	bp.Tween = t
+	return bp
+}
+
 // Phasor is a curve describing the time mapping between input sample indices and output sample indices.
 //
 // Output sample indices are used as an input to curve function and a valid Phasor is always guaranteed to
@@ -104,7 +114,7 @@ func (c *Phasor) Dx(i float64) (v float64) {
 	if i < c.start.I {
 		return c.dx(0)
 	}
-	f := c.Between(i)
+	f := c.BetweenI(i)
 	return c.dx(f)
 }
 
@@ -117,7 +127,7 @@ func (c *Phasor) Dy(j float64) (v float64) {
 	if j < c.start.J {
 		return 1 / c.dx(0)
 	}
-	f := c.ReverseBetween(j)
+	f := c.BetweenJ(j)
 	return 1 / c.dx(f)
 }
 
@@ -127,39 +137,39 @@ func (c *Phasor) dx(f int) float64 {
 	return dely / delx
 }
 
-// Sample returns the value of a curve at the given input sample index.
-// This function is not guaranteed to return a correct result if the curve
+// SampleI returns the output sample index for the given input sample index.
+// This function is not guaranteed to return a correct result if the phasor
 // is not monotonic.
-func (c *Phasor) Sample(i float64) (j float64, oflow int) {
+func (c *Phasor) SampleI(i float64) (j float64) {
 	if i >= c.end.I {
-		return c.end.J, 1
+		return c.end.J
 	}
 	if i < c.start.I {
-		return c.start.J, -1
+		return c.start.J
 	}
-	f := c.Between(i)
+	f := c.BetweenI(i)
 	ni := unmix(c.elems[f].I, c.elems[f+1].I, i)
 	j = precisionmix(c.elems[f].J, c.elems[f+1].J, ni)
 	return
 }
 
-// ReverseSample returns the value of the curve at the given output sample index.
-func (c *Phasor) ReverseSample(j float64) (i float64) {
+// SampleJ returns the input sample index for the given output sample index.
+func (c *Phasor) SampleJ(j float64) (i float64) {
 	if j >= c.end.J {
 		return c.end.I + j - c.end.J
 	}
 	if j < c.start.J {
 		return c.start.I + j - c.start.J
 	}
-	f := c.ReverseBetween(j)
+	f := c.BetweenJ(j)
 	nj := unmix(c.elems[f].J, c.elems[f+1].J, j)
 	i = precisionmix(c.elems[f].I, c.elems[f+1].I, nj)
 	return
 }
 
-// Between returns an integer index of an internal slice of Breakpoints such as
+// BetweenI returns an integer index of an internal slice of Breakpoints such as
 // sl[a].I < i < sl[a+1].I.
-func (c *Phasor) Between(i float64) (a int) {
+func (c *Phasor) BetweenI(i float64) (a int) {
 	if i < c.li {
 		c.ai = 0
 	}
@@ -172,9 +182,9 @@ func (c *Phasor) Between(i float64) (a int) {
 	panic(`unreachable`)
 }
 
-// ReverseBetween returns an integer index of an internal slice of Breakpoints such as
+// BetweenJ returns an integer index of an internal slice of Breakpoints such as
 // sl[a].J < j < sl[a+1].J.
-func (c *Phasor) ReverseBetween(j float64) (a int) {
+func (c *Phasor) BetweenJ(j float64) (a int) {
 	if j < c.lj {
 		c.aj = 0
 	}
@@ -230,7 +240,7 @@ func (c *Phasor) reverseReset(j float64) bool {
 	if j >= c.end.J || j < c.start.J {
 		return false
 	}
-	f := c.ReverseBetween(j)
+	f := c.BetweenJ(j)
 	return c.elems[f].reset
 }
 

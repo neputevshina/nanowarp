@@ -99,7 +99,7 @@ func warperNew(nbuf, osamp, nch int, nanowarp *Nanowarp) (n *warper) {
 	return
 }
 
-func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scan, speed *Phasor, pitch *Envelope) error {
+func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scan, speed *Phasor) error {
 	nch := in.NchRead()
 	get := func() [][]float64 { return make2[float64](nch, n.nbuf) }
 	progress := n.root.opts.Progress
@@ -121,8 +121,8 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scan, spe
 	}
 	var err error
 	for j := -n.nbuf / 2; err == nil; j += n.hop {
-		i := int(scan.ReverseSample(float64(j)))
-		ni := int(scan.ReverseSample(float64(j + n.hop)))
+		i := int(scan.SampleJ(float64(j)))
+		ni := int(scan.SampleJ(float64(j + n.hop)))
 		c := 1 / scan.Dy(float64(j))   // Stretch, inverse of scan speed, which Dy is.
 		cn := 1 / speed.Dy(float64(j)) // Nominal speed of non-bent phasor.
 

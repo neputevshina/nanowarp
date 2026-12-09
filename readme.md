@@ -104,7 +104,7 @@ but currently sounds best on audio data with aforementioned parameters.
 
 ## Notes and todo
 - [ ] Parallel detection and warping.
-- [x] Phasor-driven resampler for pitch shifting. (kinda done)
+- [ ] Anti-alias the resampler.
 - [x] Extract pffft to an independent package.
 - [ ] Remove Cgo dependency. See https://github.com/neputevshina/pffft
 - [ ] AIFF support in dspio/wavio. Difference with WAV is only in byte order and some headers.
@@ -158,6 +158,7 @@ but currently sounds best on audio data with aforementioned parameters.
 - [ ] Is it possible to make -q -1 be identical to PGHI?
 
 ## Known issues
+- Currently used resampler is quite simplistic and has aliasing issues.
 - It really hates detecting transients in guitars. Bass guitars too. Expect smudged attacks sometimes.
 - Interruptions. Most noticeable on speedups of full songs without drums and long vocals, like *Макsим — Отпускаю* to 0.75x.
 - On default -tl: tempo swinging due to large transient bypass size. Try *monica.com — frog* at the end.

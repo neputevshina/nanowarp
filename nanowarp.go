@@ -2,7 +2,6 @@ package nanowarp
 
 import (
 	"math"
-	"slices"
 	"sync"
 
 	"github.com/neputevshina/nanowarp/dspio"
@@ -173,68 +172,29 @@ type Lengther interface {
 }
 
 // Process pefrorms the time-scale modification of r and writes the result to w.
+//
+// TODO An example of pitch envelope for a 3000-sample signal is:
+//
+//	[]nanowarp.Breakpoint{
+//		nanowarp.Bp(0, +12),
+//		nanowarp.Bp(1000, +1),
+//		nanowarp.Bp(2000, -2),
+//		nanowarp.Bp(3000, 0)}
 func (n *Nanowarp) Process(r dspio.GrainReadSeeker, w dspio.SignalWriter, nominal *Phasor, pitch *Envelope) {
-	phasor := nominal
-	if n.opts.Resets > -2 {
-		po, pi := dspio.GoPipe(2)
-		wg := sync.WaitGroup{}
-		wg.Add(3)
-		sam := make([]Onset, 0)
-		onsc := make(chan Onset)
-		go func() {
-			defer wg.Done()
-			err := n.detector.noveltyCurveProcess(r, pi)
-			if err != nil {
-				panic(err)
-			}
-			pi.Close()
-		}()
-		go func() {
-			defer wg.Done()
-			err := n.detector.dilatePeakSelectProcess(po, nil, onsc)
-			if err != nil {
-				panic(err)
-			}
-		}()
-		go func() {
-			filelen := 0.
-
-			l, ok := r.(Lengther)
-			if ok {
-				filelen = float64(l.Length())
-			}
-
-			defer wg.Done()
-			for o := range onsc {
-				if n.opts.Progress != nil {
-					if !ok {
-						filelen = o.I
-					}
-					n.opts.Progress <- Progress{
-						Current: o.I,
-						End:     filelen,
-						Process: "Analysis",
-					}
-				}
-				sam = append(sam, o)
-			}
-		}()
-		wg.Wait()
-
-		c := phasor.Clone()
-		n.bendPhasor(phasor, c, sam, pitch)
-
-		phasor = c
-	}
-
-	grw := dspio.NewRegularToOfflineGrainWriter(n.warper.nbuf, n.warper.hop, w)
-	n.warper.process(r, grw, phasor, nominal, pitch)
+	_ = n.projectProcess("process", r, w, nominal, pitch, false)
 }
 
 // Project detects transients in a stream and returns a rescaled to the original length stretch coefficient
 // envelope plan.
 func (n *Nanowarp) Project(r dspio.GrainReadSeeker, nominal *Phasor, pitch *Envelope, outputTimescale bool) (coeffs *Envelope) {
+	return n.projectProcess("project", r, nil, nominal, pitch, outputTimescale)
+}
+
+func (n *Nanowarp) projectProcess(method string, r dspio.GrainReadSeeker, w dspio.SignalWriter, nominal *Phasor, pitch *Envelope, outputTimescale bool) (coeffs *Envelope) {
 	phasor := nominal
+	resamp := n.pitchPhasor(pitch)
+	// println(resamp, phasor)
+
 	if n.opts.Resets > -2 {
 		po, pi := dspio.GoPipe(2)
 		wg := sync.WaitGroup{}
@@ -282,71 +242,48 @@ func (n *Nanowarp) Project(r dspio.GrainReadSeeker, nominal *Phasor, pitch *Enve
 		wg.Wait()
 
 		c := phasor.Clone()
-		n.bendPhasor(phasor, c, sam, pitch)
+		n.bendPhasor(phasor, resamp, c, sam, pitch)
 
 		phasor = c
 	}
 
-	bps := []Breakpoint{}
-	phasor.Mutate(func(p []Phasorpoint) []Phasorpoint {
-		for _, e := range p {
-			if outputTimescale {
-				bps = append(bps, Bp(e.J, phasor.Dy(e.J+1)))
-			} else {
-				bps = append(bps, Bp(e.I, phasor.Dy(e.J+1)))
-			}
-		}
-		return p
-	})
-	coeffs, _ = NewEnvelope(bps)
-	return
-}
+	// TODO Remap pitch to phasor if not detecting transients.
+	// 	Just go through each point of phasor and apply resamp to
+	// 	it like in bendPhasor().
 
-func (n *Nanowarp) bendPhasor(old, new *Phasor, onsets []Onset, pitch *Envelope) {
-	tsa := n.warper.hop * n.opts.TransientLength
-	for k := 0; k < len(onsets)-1; k++ {
-		a := onsets[k]
-		b := onsets[k+1]
-		j, _ := old.Sample(b.I)
-		sa := old.Dx(j)
-		tsa := float64(tsa)
-		if sa < 1 {
-			hop := float64(n.warper.hop)
-			x, _ := math.Modf(tsa * sa / hop)
-			tsa = max(x, 1) * hop
-		}
-		if b.I-a.I < tsa/sa {
-			// Leave only louder one
-			if a.Power > b.Power {
-				onsets[k] = a
+	switch method {
+	case "process":
+		po, pi := dspio.GoPipe(2)
+		wg := sync.WaitGroup{}
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			grw := dspio.NewRegularToOfflineGrainWriter(n.warper.nbuf, n.warper.hop, pi)
+			n.warper.process(r, grw, phasor, nominal)
+			pi.Close()
+		}()
+		go func() {
+			defer wg.Done()
+			err := ResampleProcess(po, w, resamp)
+			if err != nil {
+				panic(err)
 			}
-			copy(onsets[k:], onsets[k+1:])
-			onsets = onsets[:len(onsets)-1]
-			k--
-		}
-	}
-	for k := 0; k < len(onsets)-1; k++ {
-		// TODO: Support non-monotonic phasors.
-		//	 Bend onset phasor with initial phasor.
-		i := onsets[k].I
-		r := float64(tsa / 2)
-		j, _ := old.Sample(i)
-		if old.Dx(i) < 1 {
-			hop := float64(n.warper.hop)
-			x, _ := math.Modf(r * old.Dx(i) / hop)
-			r = max(x, 1) * hop
-		}
-		sr := r
-		if pitch != nil {
-			sr = r * twelveedo(pitch.Sample(j)) // Scale the resampled speed
-		}
-		a, b := new.Between(i-r), new.Between(i+r)
-		new.Mutate(func(f []Phasorpoint) []Phasorpoint {
-			if a != b {
-				f = slices.Delete(f, a, b)
+		}()
+		wg.Wait()
+
+	case "project":
+		bps := []Breakpoint{}
+		phasor.Mutate(func(p []Phasorpoint) []Phasorpoint {
+			for _, e := range p {
+				if outputTimescale {
+					bps = append(bps, Bp(e.J, phasor.Dy(e.J+1)))
+				} else {
+					bps = append(bps, Bp(e.I, phasor.Dy(e.J+1)))
+				}
 			}
-			f = slices.Insert(f, a+1, []Phasorpoint{{I: i - r, J: j - sr, reset: true}, {I: i + r, J: j + sr}}...)
-			return f
+			return p
 		})
+		coeffs, _ = NewEnvelope(bps)
 	}
+	return
 }

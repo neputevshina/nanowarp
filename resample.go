@@ -8,9 +8,9 @@ import (
 )
 
 // ResampleProcess is a stupid 6-sample B-spline interpolator.
-// Even without upsampling.
+// Even without anti-aliasing.
 func ResampleProcess(rd dspio.SignalReader, wr dspio.SignalWriter, phasor *Phasor) error {
-	// SLOP: Opus 5.5 helped to fix it into working state.
+	// SLOP: Opus 5.5 helped to fix this into working state.
 	// 	 None of this code is generated.
 	const maxstretch = 32
 	const blocksize = 1024
@@ -42,7 +42,7 @@ func ResampleProcess(rd dspio.SignalReader, wr dspio.SignalWriter, phasor *Phaso
 		outc = j
 		i := inc
 		for ; ; j++ {
-			i = phasor.ReverseSample(j)
+			i = phasor.SampleJ(j)
 			if i-inc >= float64(prevblocksize) {
 				break
 			}

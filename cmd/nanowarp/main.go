@@ -34,8 +34,7 @@ var finput = flag.String("i", "", "Input WAV (or anything else, if ffmpeg is pre
 var foutput = flag.String("o", "", "Output WAV `path`.")
 var from = flag.Float64("from", 1, "Source `BPM`.")
 var to = flag.Float64("to", 1, "Target `BPM` or stretch factor if -from is not set.")
-var st = flag.Float64("st", 0, `Pitch shift in semitones.
-Currently adjusts time stretch without changing the the pitch.`)
+var st = flag.Float64("st", 0, `Pitch shift in semitones.`)
 var onsets = flag.Bool("onsets", false, "Output displaced onsets only.")
 var resets = flag.Int("resets", 0, `Time and phase resets:
 -2: Don't perform transient separation, output raw PVDR without phase resets.
@@ -98,7 +97,6 @@ Basic usage:
 	Target BPM or stretch factor if -from is 1. (default 1)
   -st float
 	Pitch shift in semitones.
-	Currently adjusts time stretch without changing the the pitch.
   -timemap string
 	Path to timemap file in rubberband program format.
 	Each line is a pair of two integers, separated by space.
@@ -241,6 +239,7 @@ func main() {
 
 	// Phase ramp generation.
 	var bps []nanowarp.Phasorpoint
+	var pt []nanowarp.Breakpoint
 	var timemapfile *os.File
 	if *timemappath != "" {
 		timemapfile, err = os.Open(*timemappath)
@@ -273,8 +272,8 @@ func main() {
 			bps = append(bps, nanowarp.Pp(float64(j), float64(i)))
 		}
 	} else {
-		if *from > 1 || math.Abs(*st) > 0 {
-			*to = *from / *to * math.Pow(2, *st/12)
+		if *from > 1 {
+			*to = *from / *to
 		}
 		if *to <= 0 {
 			flag.Usage()
@@ -286,6 +285,12 @@ func main() {
 		return int((a.I - b.I) / math.Abs(a.I-b.I))
 	})
 	phasor, err := nanowarp.NewPhasor(bps)
+	if err != nil {
+		panic(err)
+	}
+
+	pt = []nanowarp.Breakpoint{nanowarp.Bp(0, *st), nanowarp.Bp(bps[len(bps)-1].J, 0)}
+	pitch, err := nanowarp.NewEnvelope(pt)
 	if err != nil {
 		panic(err)
 	}
@@ -333,7 +338,7 @@ func main() {
 			panic(`-project can be only “i” or “o”`)
 		}
 		wsr.Rewind()
-		nvlp := tsm.Project(&withlength{wsr}, phasor, nil, *project == `o`)
+		nvlp := tsm.Project(&withlength{wsr}, phasor, pitch, *project == `o`)
 		nvlp.Mutate(func(bs []nanowarp.Breakpoint) []nanowarp.Breakpoint {
 			for _, b := range bs {
 				fmt.Printf("%d\t%f\n", uint64(b.J), 1/b.V)
@@ -400,7 +405,7 @@ func main() {
 		}()
 	} else {
 		// Warping.
-		tsm.Process(&withlength{wsr}, wsw, phasor, nil)
+		tsm.Process(&withlength{wsr}, wsw, phasor, pitch)
 	}
 
 	err = wsw.Close()
