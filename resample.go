@@ -55,7 +55,9 @@ func ResampleProcess(rd dspio.SignalReader, wr dspio.SignalWriter, phasor *Phaso
 				copy(sa[:], in[ch][int(i-inc):])
 				// FIXME Occasionally, due to the nature of floating point values,
 				// x starts to oscillate in the following pattern:
+				//
 				//	0 0.5 1 0.5 0 0.5 1 0.5 0
+				//
 				// This results in some small amount of artifacts, which are not
 				// frequency-dependent, but time-dependent.
 				//
@@ -107,7 +109,6 @@ func sincmix(sa [nsinc]float64, x, speed float64) (out float64) {
 	f, e := math.Frexp(speed)
 	l := 1 + math.Log2(f)
 
-	// TODO Cache fir
 	for i := range nsinc {
 		fir[i] = mix(sincs[int(x*1024)][i][e-1], sincs[int(x*1024)][i][e], l)
 	}
@@ -123,6 +124,7 @@ const nsinc = 30
 var sincs [1024][nsinc][5]float64
 
 func init() {
+	// No, windowing based on fractional indexes does not make a difference.
 	var win [nsinc]float64
 	kaiser(win[:], 3)
 

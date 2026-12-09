@@ -89,6 +89,11 @@ half analysis hop size. This mechanism can be enabled using the Hyperparams.Trip
 It is disabled by default because it's the main source of stuttering of tonal components in practical
 stretch range (≤2).
 
+Pitch shifting is done through stretching and resampling. Stretch phasor is modified according to
+the pitch envelope, which then compensated in a resampler. The resampler is 30-point fractional delay sinc filter bank 
+streaming resampler and has ≈-80dB of aliasing under 15 kHz and mirrors the region above that threshold. 
+Occasional ≈-70dB artifacts due to phasor rounding errors are present.
+
 The algorithm does not depend on input signal level (there are no absolute thresholds) 
 and does not use any type of psychoacoustics methods (e.g. masking) except onset detection.
 
@@ -104,7 +109,8 @@ but currently sounds best on audio data with aforementioned parameters.
 
 ## Notes and todo
 - [ ] Parallel detection and warping.
-- [ ] Anti-alias the resampler.
+- [ ] Speed-up and improve the frequency response of the resampler.
+- [ ] Improve onset detection.
 - [ ] Check the pitched phasor bending, it adds more interruptions than expected.
 - [x] Extract pffft to an independent package.
 - [ ] Remove Cgo dependency. See https://github.com/neputevshina/pffft
@@ -159,7 +165,6 @@ but currently sounds best on audio data with aforementioned parameters.
 - [ ] Is it possible to make -q -1 be identical to PGHI?
 
 ## Known issues
-- Currently used resampler for pitch shifting is quite simplistic and has aliasing issues.
 - It really hates detecting transients in guitars. Bass guitars too. Expect smudged attacks sometimes.
 - Interruptions. Most noticeable on speedups of full songs without drums and long vocals, like *Макsим — Отпускаю* to 0.75x.
 - On default -tl: tempo swinging due to large transient bypass size. Try *monica.com — frog* at the end.
