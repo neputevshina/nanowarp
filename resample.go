@@ -109,7 +109,7 @@ func sincmix(sa [nsinc]float64, x, speed float64) (out float64) {
 
 	// TODO Cache fir
 	for i := range nsinc {
-		fir[i] = mix(sincs[e-1][int(x*1024)][i], sincs[e][int(x*1024)][i], l)
+		fir[i] = mix(sincs[int(x*1024)][i][e-1], sincs[int(x*1024)][i][e], l)
 	}
 
 	for i := range nsinc {
@@ -120,24 +120,24 @@ func sincmix(sa [nsinc]float64, x, speed float64) (out float64) {
 
 const nsinc = 30
 
-var sincs [5][1024][nsinc]float64
+var sincs [1024][nsinc][5]float64
 
 func init() {
 	var win [nsinc]float64
 	kaiser(win[:], 3)
 
-	for j := range sincs {
+	for j := range sincs[0][0] {
 		cutoff := 1. / float64(int(1)<<j) // TODO File a compiler bug, int() should not be required
-		for i := range sincs[0] {
-			x := float64(i) / float64(len(sincs[0]))
+		for i := range sincs {
+			x := float64(i) / float64(len(sincs))
 			acc := 0.
 			for n := range nsinc {
 				y := float64(n-(nsinc/2-1)) - x
-				sincs[j][i][n] = sinc(cutoff*y) * win[n]
-				acc += sincs[j][i][n]
+				sincs[i][n][j] = sinc(cutoff*y) * win[n]
+				acc += sincs[i][n][j]
 			}
 			for n := range nsinc {
-				sincs[j][i][n] /= acc
+				sincs[i][n][j] /= acc
 			}
 		}
 	}
