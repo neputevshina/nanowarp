@@ -159,7 +159,7 @@ but currently sounds best on audio data with aforementioned parameters.
 - [ ] Is it possible to make -q -1 be identical to PGHI?
 
 ## Known issues
-- Currently used resampler is quite simplistic and has aliasing issues.
+- Currently used resampler for pitch shifting is quite simplistic and has aliasing issues.
 - It really hates detecting transients in guitars. Bass guitars too. Expect smudged attacks sometimes.
 - Interruptions. Most noticeable on speedups of full songs without drums and long vocals, like *Макsим — Отпускаю* to 0.75x.
 - On default -tl: tempo swinging due to large transient bypass size. Try *monica.com — frog* at the end.
@@ -170,8 +170,6 @@ but currently sounds best on audio data with aforementioned parameters.
 - [Energy losses (on example of log sweep)](https://mega.nz/file/7qAWXILb#QFsFQkHeCRD8osJMlS_QbFvgPVvKC8_Eqz4VPI0lsS0) are compensated by EQing,
   pure tones will recieve an unwanted gain increase (≈2 dB @ 2x, increases with stretch factor).
   Speedups are not compensated.
-- No pitch modification. Requires a good resampler library,  e.g. r8brain. 
-  Either port it or use through cgo.
 
 ## AI use disclosure
 - `rankfilt.go` was initially translated from C++ by free ChatGPT.
