@@ -50,25 +50,21 @@ func (n *Nanowarp) bendPhasor(old, ppitch, new *Phasor, onsets []Onset, epitch *
 		// Apply pitch phasor through speed phasor so result
 		// is stretched with consideration of pitch.
 		// It will be counteracted in resampler after the warp.
-		oi := old.SampleI(i)
-		j := ppitch.SampleJ(oi)
-		dx := old.Dx(oi) * ppitch.Dy(j)
+		oj := old.SampleI(i)
+		j := ppitch.SampleJ(oj)
+		dx := old.Dy(oj) * ppitch.Dy(j)
 
 		if dx < 1 {
 			hop := float64(n.warper.hop)
 			x, _ := math.Modf(r * dx / hop)
 			r = max(x, 1) * hop
 		}
-		sr := r
-		// if pitch != nil {
-		// 	sr = r * twelveedo(epitch.Sample(j)) // Scale the resampled speed
-		// }
-		a, b := new.BetweenI(i-r), new.BetweenI(i+r)
+		a, b := new.BetweenI(i-r), new.BetweenI(i+r) // SUS
 		new.Mutate(func(f []Phasorpoint) []Phasorpoint {
 			if a != b {
 				f = slices.Delete(f, a, b)
 			}
-			f = slices.Insert(f, a+1, []Phasorpoint{{I: i - r, J: j - sr, reset: true}, {I: i + r, J: j + sr}}...)
+			f = slices.Insert(f, a+1, []Phasorpoint{{I: i - r, J: j - r, reset: true}, {I: i + r, J: j + r}}...)
 			return f
 		})
 	}

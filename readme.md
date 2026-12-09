@@ -105,6 +105,7 @@ but currently sounds best on audio data with aforementioned parameters.
 ## Notes and todo
 - [ ] Parallel detection and warping.
 - [ ] Anti-alias the resampler.
+- [ ] Check the pitched phasor bending, it adds more interruptions than expected.
 - [x] Extract pffft to an independent package.
 - [ ] Remove Cgo dependency. See https://github.com/neputevshina/pffft
 - [ ] AIFF support in dspio/wavio. Difference with WAV is only in byte order and some headers.
