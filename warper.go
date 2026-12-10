@@ -270,7 +270,7 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, stretch float64, reset,
 		a.Tadv[w] = tadv(a.X, a.Xd, float64(n.nfft)/float64(n.hop)/2, w)
 	}
 
-	// ...but integrate using previous. (1)
+	// ...but integrate using previous arrows. (1)
 	n.pghiintegrate(n.parrows, a.Fadv, a.Tadv, a.Ph, a.Past)
 	n.parrows = n.parrows[:len(arrows)]
 	copy(n.parrows, arrows)
