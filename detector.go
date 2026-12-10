@@ -10,6 +10,9 @@ import (
 	"github.com/neputevshina/pffft"
 )
 
+// sfscale is the number of log-mapped bins in [detector.superflux].
+const sfscale = 128
+
 type detector struct {
 	nfft  int
 	nbuf  int
@@ -20,6 +23,8 @@ type detector struct {
 	m     *mediator[float64, bang]
 
 	fft *pffft.PFFFT
+
+	bendtabl, bendtabr []int
 
 	a dbufs
 }
@@ -45,12 +50,19 @@ func detectorNew(nfft, fs, nch int, onsetevery int) (n *detector) {
 	}
 	makeslices(&n.a, nbins, nfft, nch, 0)
 
-	// Asymmetric window requires applying reversed copy of itself on synthesis stage.
 	niemitalo(n.a.Wf)
 	copy(n.a.Wr, n.a.Wf)
 	slices.Reverse(n.a.Wr)
 
 	n.fft = pffft.NewFFT(nfft)
+
+	// Pre-generate mappings to avoid using expensive exp and log.
+	n.bendtabl = make([]int, nbins)
+	n.bendtabr = make([]int, nbins)
+	for i := range nbins {
+		n.bendtabl[i] = int(bend(float64(i)-1, float64(nbins), sfscale, 1))
+		n.bendtabr[i] = int(math.Ceil(bend(float64(i)+1, float64(nbins), sfscale, 1)))
+	}
 
 	tsa := int(onsetevery) * n.fs / 1000
 	n.m = mediatorNew[float64, bang](tsa+1, tsa+1, 1)
@@ -68,14 +80,6 @@ func (n *detector) noveltyCurveProcess(ar dspio.SignalReader, aw dspio.SignalWri
 	for ch := range gs {
 		gs[ch] = make([]float64, n.nfft)
 	}
-
-	// f, err := os.Create("asdf.wav")
-	// if err != nil {
-	// 	panic(err)
-	// }
-	// defer f.Close()
-	// e, _ := wavio.NewEncoder(f, int(float64(n.fs)/float64(n.hop)), 1, wavio.FormatFloat, 32)
-	// defer e.Close()
 
 	fr := make([]float64, n.nbuf)
 	fl := make([]float64, n.nbuf)
@@ -190,10 +194,10 @@ func (n *detector) superflux(ingrain [][]float64) (s float64) {
 		}
 	}
 
-	_ = binget(a.X, a.A)
-	f := binfilt(a.Y, a.B)
+	binget(a.X, a.A, n.bendtabl, n.bendtabr)
+	binfilt(a.Y, a.B, n.bendtabl, n.bendtabr)
 
-	for n := range f {
+	for n := range sfscale {
 		a.N[n] = bitsafe(max(0, a.A[n]/a.B[n]))
 	}
 
@@ -204,24 +208,18 @@ func (n *detector) superflux(ingrain [][]float64) (s float64) {
 	return sum(a.N)
 }
 
-func binfilt(mag, logram []float64) int {
-	const scale = 128
-	for i := range scale {
-		l := int(bend(float64(i)-1, float64(len(mag)), scale, 1))
-		r := int(math.Ceil(bend(float64(i)+1, float64(len(mag)), scale, 1)))
+func binfilt(mag, logram []float64, l, r []int) {
+	for i := range sfscale {
+		l, r := l[i], r[i]
 		logram[i] = slices.Max(mag[l:min(len(mag)-1, r)])
 		// logram[i] *= float64(l) / float64(len(mag))
 	}
-	return scale
 }
 
-func binget(mag, logram []float64) int {
-	const scale = 128
-	for i := range scale {
-		l := int(bend(float64(i)-1, float64(len(mag)), scale, 1))
-		r := min(len(mag)-1, int(math.Ceil(bend(float64(i)+1, float64(len(mag)), scale, 1))))
+func binget(mag, logram []float64, l, r []int) {
+	for i := range sfscale {
+		l, r := l[i], min(len(mag)-1, r[i])
 		logram[i] = sum(mag[l:r]) / float64(r-l)
 		// logram[i] *= float64(l) / float64(len(mag))
 	}
-	return scale
 }
