@@ -129,10 +129,10 @@ var sincs [1024][nsinc][5]float64
 func init() {
 	// No, windowing based on fractional indexes does not make a difference.
 	var win [nsinc]float64
-	kaiser(win[:], 3)
+	kaiser(win[:], 5)
 
 	for j := range sincs[0][0] {
-		cutoff := 1. / float64(int(1)<<j) // TODO File a compiler bug, int() should not be required
+		cutoff := 1 / float64(int(1)<<j) // TODO File a compiler bug, int() should not be required
 		for i := range sincs {
 			x := float64(i) / float64(len(sincs))
 			acc := 0.

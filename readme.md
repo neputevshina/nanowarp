@@ -91,7 +91,7 @@ stretch range (≤2).
 
 Pitch shifting is done through stretching and resampling. Stretch phasor is modified according to
 the pitch envelope, which then compensated in a resampler. The resampler is 30-point fractional delay sinc filter bank 
-streaming resampler and has ≈-80dB of aliasing under 15 kHz and mirrors the region above that threshold. 
+streaming resampler and has <-120dB of aliasing under 15 kHz and mirrors the region above that threshold. 
 Occasional ≈-70dB artifacts due to phasor rounding errors are present.
 
 The algorithm does not depend on input signal level (there are no absolute thresholds) 
