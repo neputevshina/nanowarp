@@ -48,15 +48,15 @@ type warper struct {
 }
 
 type wbufs struct {
-	S, Mid           []float64      // Scratch buffers
-	F, M, P          []float64      `size:"nbins"` // Magnitudes: future, current and previous
-	Ph               []float64      `size:"nbins"` // Current phase
-	Past             []float64      // Phase accumulator
-	Fadv, Tadv       []float64      // Partial derivatives of phase
-	W, Wr, Wd, Wt    []float64      // Window functions: analysis, synthesis (dual), derivative of W, time-weighted W
-	X, Y, Xd, Xt, Pp []complex128   // Complex spectra
-	C, Co            [][]complex128 // Channel differences, original channels
-	Mp               []float64      `size:"nbins"` // [warper.compensate] factor cache
+	S, Mid, Fmid         []float64      // Scratch buffers
+	F, M, P              []float64      `size:"nbins"` // Magnitudes: future, current and previous
+	Ph                   []float64      `size:"nbins"` // Current phase
+	Past                 []float64      // Phase accumulator
+	Fadv, Tadv           []float64      // Partial derivatives of phase
+	W, Wr, Wd, Wt        []float64      // Window functions: analysis, synthesis (dual), derivative of W, time-weighted W
+	X, Fx, Y, Xd, Xt, Pp []complex128   // Complex spectra
+	C, Co                [][]complex128 // Channel differences, original channels
+	Mp                   []float64      `size:"nbins"` // [warper.compensate] factor cache
 }
 
 func warperNew(nbuf, osamp, nch int, nanowarp *Nanowarp) (n *warper) {
@@ -119,12 +119,13 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scan, spe
 			close(progress)
 		}()
 	}
-	var err error
+	var err, srr error
+	init := true
 	for j := -n.nbuf / 2; err == nil; j += n.hop {
 		i := int(scan.SampleJ(float64(j)))
 		ni := int(scan.SampleJ(float64(j + n.hop)))
-		c := 1 / scan.Dy(float64(j))   // Stretch, inverse of scan speed, which Dy is.
-		cn := 1 / speed.Dy(float64(j)) // Nominal speed of non-bent phasor.
+		c := 1 / scan.Dy(float64(j)) // Stretch, inverse of scan speed, which Dy is.
+		// cn := 1 / speed.Dy(float64(j)) // Nominal speed of non-bent phasor.
 
 		if progress != nil && j/fivesec > tsc {
 			progress <- Progress{
@@ -137,14 +138,24 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scan, spe
 			tsc = j / fivesec
 		}
 
-		srr := in.GrainSeek(nil, int64(i-n.nbuf/2), lead)
+		// 1-grain lookahead for ridge detector.
+		// TODO If “const ana - var syn” hop size for shrinks scheme will
+		//	be implemented, lookahead might me unnecessary.
+		if init {
+			srr = in.GrainSeek(nil, int64(i-n.nbuf/2), lead)
+		} else {
+			for ch := range nch {
+				copy(lead[ch], future[ch])
+			}
+		}
 		srr = in.GrainSeek(srr, int64(ni-n.nbuf/2), future)
 		if srr != nil && srr != io.EOF {
 			return srr
 		}
 
 		resets := n.root.opts.Resets
-		normal, diff, _ := n.advance(lead, future, c, cn, resets >= -1 && scan.reverseReset(float64(j)), resets == -1)
+		normal, diff, _ := n.advance(lead, future, c,
+			resets >= -1 && scan.reverseReset(float64(j)), resets == -1, init)
 		n.synthesize(grain, normal, diff)
 
 		if n.root.opts.Onsets && c != 1 {
@@ -168,12 +179,13 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scan, spe
 			}
 			break
 		}
+		init = false
 	}
 	return err
 }
 
 // advance constructs the next frame of the output.
-func (n *warper) advance(ingrain, nextgrain [][]float64, stretch, snominal float64, reset, smoothreset bool) (normal []complex128, diff [][]complex128, mag []float64) {
+func (n *warper) advance(ingrain, nextgrain [][]float64, stretch float64, reset, smoothreset, init bool) (normal []complex128, diff [][]complex128, mag []float64) {
 	a := &n.a
 	hp := n.root.opts.Hyperparams
 	nch := len(ingrain)
@@ -184,22 +196,31 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, stretch, snominal float
 		n.fft.Coefficients(x, a.S)
 	}
 
-	clear(a.Mid)
+	if init {
+		clear(a.Mid)
+		for ch := range ingrain {
+			add(a.Mid, ingrain[ch])
+			enfft(a.C[ch], a.W, ingrain[ch])
+			copy(a.Co[ch], a.C[ch])
+		}
+		enfft(a.X, a.W, a.Mid)
+		cmplxs.Abs(a.M, a.X)
+	} else {
+		for ch := range ingrain {
+			enfft(a.C[ch], a.W, ingrain[ch])
+			copy(a.Co[ch], a.C[ch])
+		}
+		copy(a.Mid, a.Fmid)
+		copy(a.X, a.Fx)
+		copy(a.M, a.F)
+	}
+
+	clear(a.Fmid)
 	for ch := range nextgrain {
-		add(a.Mid, nextgrain[ch])
+		add(a.Fmid, nextgrain[ch])
 	}
-	enfft(a.X, a.W, a.Mid)
-	cmplxs.Abs(a.F, a.X)
-
-	clear(a.Mid)
-	for ch := range ingrain {
-		add(a.Mid, ingrain[ch])
-		enfft(a.C[ch], a.W, ingrain[ch])
-		copy(a.Co[ch], a.C[ch])
-	}
-	enfft(a.X, a.W, a.Mid)
-
-	cmplxs.Abs(a.M, a.X)
+	enfft(a.Fx, a.W, a.Fmid)
+	cmplxs.Abs(a.F, a.Fx)
 
 	// Encode stereo phase differences and stretch mid only, keep original magnitudes.
 	// NB: Phase difference in polar coordinates is complex division in cartesian.
@@ -272,30 +293,28 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, stretch, snominal float
 			continue
 		}
 
-		// Limit the horizontal bin displacement by limiting the LGD.
-		// This suppresses the transient triplication at large coefficients.
-		disp := grainwrap(n.nbuf, real(a.Xt[w]/a.X[w]))
 		zeroout := false
-		m := float64(n.nbuf/2) / stretch
-		acausal := disp >= m
-		bothcausal := abs(disp) >= m
-		switch n.root.opts.TriplicationFix {
-		case -1:
-			zeroout = false
-		case 0:
-			zeroout = false
-		case 3:
-			if stretch >= 4 {
+		if n.root.opts.TriplicationFix > 0 {
+			// Limit the horizontal bin displacement by limiting the LGD.
+			// This suppresses the transient triplication at large coefficients.
+			disp := grainwrap(n.nbuf, real(a.Xt[w]/a.X[w]))
+			m := float64(n.nbuf/2) / stretch
+			acausal := disp >= m
+			bothcausal := abs(disp) >= m
+			switch n.root.opts.TriplicationFix {
+			case 3:
+				if stretch >= 4 {
+					zeroout = bothcausal
+				} else {
+					zeroout = false
+				}
+			case 1:
+				zeroout = acausal
+			case 2:
 				zeroout = bothcausal
-			} else {
-				zeroout = false
+			default:
+				panic(`incorrect value for nanowarp.Options.TriplicationFix`)
 			}
-		case 1:
-			zeroout = acausal
-		case 2:
-			zeroout = bothcausal
-		default:
-			panic(`incorrect value for nanowarp.Options.TriplicationFix`)
 		}
 		if zeroout {
 			a.Y[w] = 0

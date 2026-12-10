@@ -91,7 +91,7 @@ stretch range (≤2).
 
 Pitch shifting is done through stretching and resampling. Stretch phasor is modified according to
 the pitch envelope, which is then compensated in the resampler. The resampler is a 30-point fractional delay sinc filter bank 
-streaming resampler and has <-120dB of aliasing under 12 kHz and mirrors the region above that threshold. 
+streaming resampler and has <-120dB of aliasing under 10 kHz and mirrors the region above that threshold. 
 Occasional ≈-70dB artifacts due to phasor rounding errors are present.
 
 The algorithm does not depend on input signal level (there are no absolute thresholds) 
@@ -167,6 +167,9 @@ but currently sounds best on audio data with aforementioned parameters.
 ## Known issues
 - It really hates detecting transients in guitars. Bass guitars too. Expect smudged attacks sometimes.
 - Interruptions. Most noticeable on speedups of full songs without drums and long vocals, like *Макsим — Отпускаю* to 0.75x.
+  Two possible solutions:
+  - On shrinks make analysis hop size constant and change synthesis hop size. Requires generating dual windows on the fly.
+  - Just increase the overlap on shrinks twice.
 - On default -tl: tempo swinging due to large transient bypass size. Try *monica.com — frog* at the end.
 - On small -tl: microtransient sharpness losses on tonal material. Pure vocals are totally smudged. 
   Comically bad result on fast-tempo cymbals (e.g. *TOMORA — SOMEWHERE ELSE* ca. 2:50), 
