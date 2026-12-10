@@ -12,7 +12,8 @@ import "math"
 //	Cephes Math Library Release 2.8:  June, 2000
 //	Copyright 1984, 1987, 2000 by Stephen L. Moshier
 //
-// Originally distributed by terms of FFTPACK-like license.
+// Go already uses translations of Cephes in its math library and
+// has according copyright notices.
 
 // i0 is a zeroth-order modified Bessel function of the first kind.
 func i0(x float64) float64 {

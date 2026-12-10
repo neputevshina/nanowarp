@@ -240,6 +240,11 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, stretch, snominal float
 	// 0..1 and scale back to -π..π range at the poltocar conversion.
 	// fadv must return 0..1 accordingly, simply defer π multiplication until the end.
 	for w := range a.X {
+		if a.M[w] == 0 {
+			a.Fadv[w] = 0
+			a.Tadv[w] = 0
+			continue
+		}
 		a.Fadv[w] = fadv(a.X, a.Xt, stretch, n.osamp, w)
 		a.Tadv[w] = tadv(a.X, a.Xd, float64(n.nfft)/float64(n.hop)/2, w)
 	}
@@ -539,9 +544,6 @@ func (n *warper) pghiintegrate(arrows [][2]int, Fadv, Tadv, Ph, Past []float64) 
 // (pp. 179-204). CRC Press.
 // https://hal.science/hal-00414583/document
 func fadv(x, xt []complex128, stretch, osamp float64, w int) float64 {
-	if cmplx.Abs(x[w]) == 0 {
-		return 0
-	}
 	// TODO This exact line is the source of all mushiness.
 	//      The other way to improve it is to correctly implement momentary resets.
 	//
@@ -567,9 +569,6 @@ func fadv(x, xt []complex128, stretch, osamp float64, w int) float64 {
 //
 // scale is the correction factor.
 func tadv(x, xd []complex128, scale float64, w int) float64 {
-	if cmplx.Abs(x[w]) < 1e-6 {
-		return 0
-	}
 	return (math.Pi*float64(w) + imag(xd[w]/x[w])) / scale
 }
 
