@@ -3,6 +3,7 @@ package wavio
 import (
 	"encoding/binary"
 	"io"
+	"math"
 
 	"github.com/neputevshina/nanowarp/dspio"
 	"golang.org/x/exp/constraints"
@@ -203,9 +204,9 @@ func (r *Decoder) SignalRead(prr error, buf [][]float64) (n int, err error) {
 	case FormatFloat:
 		switch r.fmtchunk.WBitsPerSample {
 		case 32:
-			decodeFloat[float32](r, r.readbuf, buf)
+			decodeFloat32(r, r.readbuf, buf)
 		case 64:
-			decodeFloat[float64](r, r.readbuf, buf)
+			decodeFloat64(r, r.readbuf, buf)
 		default:
 			panic(`fatal: early WAV file format verification failed`)
 		}
@@ -250,11 +251,10 @@ func (r *Decoder) GrainSeek(prr error, offset int64, buf [][]float64) error {
 }
 
 func decodeCompanded(r *Decoder, bbuf []byte, buf [][]float64, ulaw bool) {
-	var sa byte
 	nch := int(r.fmtchunk.NChannels)
 	for i := range buf[0] {
 		for ch := range nch {
-			sa = bbuf[(i*nch+ch)*int(r.fmtchunk.NBlockAlign)/r.bytespersa:][0]
+			sa := bbuf[(i*nch+ch)*int(r.fmtchunk.NBlockAlign)/r.bytespersa:][0]
 			if ulaw {
 				buf[ch][i] = float64(μlaw2lpcm[sa]) / float64(1<<15)
 			} else {
@@ -265,14 +265,11 @@ func decodeCompanded(r *Decoder, bbuf []byte, buf [][]float64, ulaw bool) {
 }
 
 func decodeInteger(r *Decoder, nbits int, bbuf []byte, buf [][]float64) {
-	var sasa [8]byte
-	var sa uint64
 	nch := int(r.fmtchunk.NChannels)
 	for i := range buf[0] {
 		for ch := range nch {
-			copy(sasa[:], bbuf[(i*nch+ch)*int(r.fmtchunk.NBlockAlign)/nch:])
-			// NOTE(neputevshina): This call is inlined.
-			binary.Decode(sasa[:], binary.LittleEndian, &sa)
+			s := bbuf[(i*nch+ch)*int(r.fmtchunk.NBlockAlign)/nch:]
+			sa := binary.LittleEndian.Uint64(s)
 			sa += 1 << (nbits - 1)
 			sa &= uint64(1<<nbits - 1)
 			buf[ch][i] = float64(sa)/float64(int(1)<<(nbits-1)) - 1
@@ -280,15 +277,24 @@ func decodeInteger(r *Decoder, nbits int, bbuf []byte, buf [][]float64) {
 	}
 }
 
-func decodeFloat[T constraints.Float](r *Decoder, bbuf []byte, buf [][]float64) {
-	var sa T
+func decodeFloat32(r *Decoder, bbuf []byte, buf [][]float64) {
 	nch := int(r.fmtchunk.NChannels)
 	for i := range buf[0] {
-		for ch := range int(r.fmtchunk.NChannels) {
-			// NOTE(neputevshina): This call is inlined.
-			binary.Decode(bbuf[(i*nch+ch)*int(r.fmtchunk.NBlockAlign)/nch:],
-				binary.LittleEndian, &sa)
-			buf[ch][i] = float64(sa)
+		for ch := range nch {
+			s := bbuf[(i*nch+ch)*int(r.fmtchunk.NBlockAlign)/nch:]
+			u := binary.LittleEndian.Uint32(s)
+			buf[ch][i] = float64(math.Float32frombits(u))
+		}
+	}
+}
+
+func decodeFloat64(r *Decoder, bbuf []byte, buf [][]float64) {
+	nch := int(r.fmtchunk.NChannels)
+	for i := range buf[0] {
+		for ch := range nch {
+			s := bbuf[(i*nch+ch)*int(r.fmtchunk.NBlockAlign)/nch:]
+			u := binary.LittleEndian.Uint64(s)
+			buf[ch][i] = math.Float64frombits(u)
 		}
 	}
 }

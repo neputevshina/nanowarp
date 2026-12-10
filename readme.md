@@ -90,8 +90,8 @@ It is disabled by default because it's the main source of stuttering of tonal co
 stretch range (≤2).
 
 Pitch shifting is done through stretching and resampling. Stretch phasor is modified according to
-the pitch envelope, which then compensated in a resampler. The resampler is 30-point fractional delay sinc filter bank 
-streaming resampler and has <-120dB of aliasing under 15 kHz and mirrors the region above that threshold. 
+the pitch envelope, which is then compensated in the resampler. The resampler is a 30-point fractional delay sinc filter bank 
+streaming resampler and has <-120dB of aliasing under 12 kHz and mirrors the region above that threshold. 
 Occasional ≈-70dB artifacts due to phasor rounding errors are present.
 
 The algorithm does not depend on input signal level (there are no absolute thresholds) 
