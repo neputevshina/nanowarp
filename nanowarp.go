@@ -136,10 +136,15 @@ type Hyperparams struct {
 	TransientLength int `default:"6"`
 }
 
-// New creates a new time-scale modification process object.
-func New(samplerate int, channels int, opts Options) (n *Nanowarp) {
+// DefaultOptions returns an [Options] object initialized to defaults.
+func DefaultOptions() (opts Options) {
 	structinit(&opts)
 	structinit(&opts.Hyperparams)
+	return opts
+}
+
+// New creates a new time-scale modification process object.
+func New(samplerate int, channels int, opts Options) (n *Nanowarp) {
 	n = new(channels, samplerate, &opts)
 	n.opts = opts
 

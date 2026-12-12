@@ -36,44 +36,20 @@ var from = flag.Float64("from", 1, "Source `BPM`.")
 var to = flag.Float64("to", 1, "Target `BPM` or stretch factor if -from is not set.")
 var st = flag.Float64("st", 0, `Pitch shift in semitones.`)
 var onsets = flag.Bool("onsets", false, "Output displaced onsets only.")
-var resets = flag.Int("resets", 0, `Time and phase resets:
--2: Don't perform transient separation, output raw PVDR without phase resets.
--1: Use original phase when not stretching.
-    Introduces clicky artifacts but cleanest for transient-heavy material.
-    Best numerical stability because of resets.
-0:  When not stretching, advance phase for harmonic components, 
-    use original phase otherwise.
-    Very little to no artifacts, but noticeable slight loss in clarity.`)
-var q = flag.Int("q", 0, `Quality:
-Set algorithm quality.
--1: Use brute force approximation to PGHI. Less transparent, 20% faster.
-0:  Use PGHI.`)
-var poolms = flag.Int("poolms", 200, `Time of onset detection bucket in milliseconds.
-Minimum amount of time between two consecutive transient detections.`)
-var ri = flag.Int("ri", 8, `Minimum amount of time bins a trajectory must travel in total
-to be considered tonal.
-Lower values — more tonal preservation and less transient clarity.
-Higher values — more transient preservation and more interrupts.`)
-var ifr = flag.Int("if", 2, `Maximum radius of influence of each detected tonal trajectory.
-Phase never be reset at this number of bins around the ridge.
-Higher values compromise transient quality over tonal quality.`)
-var timemappath = flag.String("timemap", "", `Path to timemap file in rubberband program format.
-Each line is a pair of two integers, separated by space. 
-First integer is an input sample index, second is an output sample index.
-Unlike rubberband, specifying total duration is not needed, but last pair 
-must be a pair of input sample index and a last output sample index.
-Time map must be monotonic. Output index of any breakpoint can't be 
-less than that of any previous breakpoint.`)
-var flac = flag.String("flac", "", `Not implemented. Output FLAC encoded file.`)
+var resets = flag.Int("resets", 0, `Time and phase resets behavior.`)
+var q = flag.Int("q", 0, `Quality.`)
+var poolms = flag.Int("poolms", 200, `Time of onset detection bucket in milliseconds.`)
+var ri = flag.Int("ri", 8, `PGHI tonal ridge length.`)
+var ifr = flag.Int("if", 2, `PGHI tonal ridge radius.`)
+var timemappath = flag.String("timemap", "", `Path to timemap file in rubberband program format.`)
+var flac = flag.Bool("flac", false, `Not implemented. Output FLAC encoded file.`)
 var experiment = flag.Int("experiment", 0, "DON'T USE: run a `number`ed experiment instead of nanowarp.")
 var notriple = flag.Int("triplefix", 0, `Behavior of limiting of local group delay.`)
 var nfft = flag.Int("nfft", 3600, "Base window size at 48000 Hz sample rate.")
 var tl = flag.Int("tl", 6, "Transient length in frames.")
-var th = flag.Int("th", 5, `Minimum amount of frequency bins a trajectory must travel in
-one frame to be destroyed.
-Lower values — more vibrato will be detected as transients.
-On 1 only steady sinusoidal trajectories will be considered tonal.`)
+var th = flag.Int("th", 5, `PGHI transient ridge height.`)
 var project = flag.String("project", "", `Output tab-separated envelope of stretch coefficients for the input audio to stdout.`)
+var memprofile = flag.String("memprofile", "", "write memory profile to `file`")
 
 func init() {
 	flag.Usage = func() {
@@ -170,6 +146,8 @@ Utility:
 Debug:
   -cpuprofile file
 	Write cpu profile to file.
+  -memprofile file
+	Write memory profile to file.
   -onsets
 	Output displaced onsets only.
   -project string
@@ -178,8 +156,8 @@ Debug:
   	output in warped timescale for a stretched audio.
   -experiment number
 	DON'T USE: run a numbered experiment instead of nanowarp.
-  -flac string
-	Not implemented. Output FLAC encoded file.
+  -flac
+	Not implemented. Output FLAC encoded file instead of float32 WAV.
 `)
 	}
 	flag.Parse()
@@ -188,7 +166,7 @@ Debug:
 func main() {
 	var err error
 	if *cpuprofile != "" {
-		fmt.Fprintln(os.Stderr, `profiling`)
+		fmt.Fprintln(os.Stderr, `profiling cpu`)
 		f, err := os.Create(*cpuprofile)
 		if err != nil {
 			log.Fatal("could not create CPU profile: ", err)
@@ -198,6 +176,9 @@ func main() {
 			log.Fatal("could not start CPU profile: ", err)
 		}
 		defer pprof.StopCPUProfile()
+	}
+	if *memprofile != "" {
+		fmt.Fprintln(os.Stderr, `profiling memory`)
 	}
 
 	if *finput == "" {
@@ -299,22 +280,21 @@ func main() {
 	if *progress {
 		pch = make(chan nanowarp.Progress)
 	}
-	opts := nanowarp.Options{
-		Onsets:   *onsets,
-		Quality:  *q,
-		Resets:   *resets,
-		Progress: pch,
-		Hyperparams: nanowarp.Hyperparams{
-			PickingMs:       *poolms,
-			ScalePool:       false,
-			InfluenceRadius: *ifr,
-			LongRidgeLength: *ri,
-			TriplicationFix: *notriple,
-			BaseNFFT:        *nfft,
-			TransientLength: *tl,
-			HighRidgeHeight: *th,
-		},
-	}
+
+	opts := nanowarp.DefaultOptions()
+	opts.Onsets = *onsets
+	opts.Quality = *q
+	opts.Resets = *resets
+	opts.Progress = pch
+	hp := &opts.Hyperparams
+	hp.PickingMs = *poolms
+	hp.ScalePool = false
+	hp.InfluenceRadius = *ifr
+	hp.LongRidgeLength = *ri
+	hp.TriplicationFix = *notriple
+	hp.BaseNFFT = *nfft
+	hp.TransientLength = *tl
+	hp.HighRidgeHeight = *th
 
 	var exit chan struct{}
 	if *progress {
@@ -419,6 +399,21 @@ func main() {
 
 	if exit != nil {
 		<-exit
+	}
+
+	if *memprofile != "" {
+		f, err := os.Create(*memprofile)
+		if err != nil {
+			log.Fatal("could not create memory profile: ", err)
+		}
+		defer f.Close() // error handling omitted for example
+		runtime.GC()    // get up-to-date statistics
+		// Lookup("allocs") creates a profile similar to go test -memprofile.
+		// Alternatively, use Lookup("heap") for a profile
+		// that has inuse_space as the default index.
+		if err := pprof.Lookup("heap").WriteTo(f, 0); err != nil {
+			log.Fatal("could not write memory profile: ", err)
+		}
 	}
 
 	// Moving the temporary output to real one.

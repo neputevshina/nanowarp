@@ -235,7 +235,7 @@ func (c *Phasor) Validate() error {
 	return nil
 }
 
-// reverseReset returns the state of a reset flag for a given j.
+// reverseReset returns the state of the reset flag for a given j.
 func (c *Phasor) reverseReset(j float64) bool {
 	if j >= c.end.J || j < c.start.J {
 		return false

@@ -90,8 +90,8 @@ func warperNew(nbuf, osamp, nch int, nanowarp *Nanowarp) (n *warper) {
 	n.heap = make(hp, n.nbins)
 	n.fft = pffft.NewFFT(nfft)
 	n.heap = make(hp, 2*n.nbins) // 2 for future and past.
-	n.parrows = make([][2]int, 0, n.nbins)
-	n.arrows = slices.Clone(n.parrows)
+	n.parrows = make([][2]int, 0, n.nbins*2)
+	n.arrows = make([][2]int, 0, n.nbins*2)
 	n.ridges = make([]uint, n.nbins)
 	n.trace = make([]float64, n.nbins)
 	n.ftrace = make([]float64, n.nbins)
