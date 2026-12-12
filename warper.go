@@ -423,7 +423,7 @@ func (n *warper) pghiarrows(M, F []float64, arrows [][2]int, ridges []uint) [][2
 	n.heap = n.heap[:n.nbins]
 	fill(n.arm, true)
 	for w := range M {
-		n.heap[w] = heaptriple{M[w], w, -1, 0}
+		n.heap[w] = heaptriple{M[w], w, -1}
 		ridges[w] <<= 3
 	}
 	heapInit(&n.heap)
@@ -443,7 +443,7 @@ func (n *warper) pghiarrows(M, F []float64, arrows [][2]int, ridges []uint) [][2
 				ridges[w] |= right << 3
 				n.arm[w] = false
 				narm--
-				heapPush(&n.heap, heaptriple{F[w], w, 0, 0})
+				heapPush(&n.heap, heaptriple{F[w], w, 0})
 			}
 		case 0:
 			if w >= 1 && n.arm[w-1] {
@@ -451,14 +451,14 @@ func (n *warper) pghiarrows(M, F []float64, arrows [][2]int, ridges []uint) [][2
 				ridges[w] |= down
 				n.arm[w-1] = false
 				narm--
-				heapPush(&n.heap, heaptriple{F[w-1], w - 1, 0, 0})
+				heapPush(&n.heap, heaptriple{F[w-1], w - 1, 0})
 			}
 			if w < n.nbins-1 && n.arm[w+1] {
 				arrows = append(arrows, [2]int{w, up})
 				ridges[w] |= up
 				n.arm[w+1] = false
 				narm--
-				heapPush(&n.heap, heaptriple{F[w+1], w + 1, 0, 0})
+				heapPush(&n.heap, heaptriple{F[w+1], w + 1, 0})
 			}
 		}
 	}

@@ -13,17 +13,20 @@ type Progress struct {
 	f            *os.File
 	Prev         float64
 	Start, Prevt time.Time
+	fs           float64
+
+	box *boxfilt
 }
 
 var semi = []rune(" ▏▎▍▌▋▊▉█")
 
-func startProgress(w *os.File) *Progress {
-	return &Progress{f: w, Start: time.Now()}
+func startProgress(w *os.File, samplerate float64) *Progress {
+	return &Progress{f: w, fs: samplerate, Start: time.Now(), box: boxfiltNew(10)}
 }
 
-func (p *Progress) Set(nu, last float64) {
-	n := nu / last
-	w, _, _ := term.GetSize(1) // Don't care about errors
+func (p *Progress) Set(current, end float64) {
+	n := current / end
+	w, _, _ := term.GetSize(1)
 	ew := w / 2
 	fmt.Fprint(p.f, "\r")
 	for range w {
@@ -40,10 +43,11 @@ func (p *Progress) Set(nu, last float64) {
 	}
 
 	now := time.Now()
-	elapsed := now.Sub(p.Start).Round(time.Second)
-	// eta := float64(elapsed) / n * p.Last
-	fmt.Fprint(p.f, elapsed)
+	elapsed := now.Sub(p.Start)
+	v := (current - p.Prev) / now.Sub(p.Prevt).Seconds()
+	length := end / v * float64(time.Second)
+	fmt.Fprint(p.f, elapsed.Round(time.Second), `/`, time.Duration(p.box.Filt(length)).Round(time.Second))
 
-	p.Prev = nu
+	p.Prev = current
 	p.Prevt = now
 }

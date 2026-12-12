@@ -299,7 +299,7 @@ func main() {
 	var exit chan struct{}
 	if *progress {
 		exit = make(chan struct{})
-		pb := startProgress(os.Stderr)
+		pb := startProgress(os.Stderr, float64(props.Samplerate))
 		go func() {
 			for bp := range pch {
 				pb.Set(bp.Current, bp.End)

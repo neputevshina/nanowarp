@@ -5,13 +5,24 @@ package nanowarp
 type heaptriple struct {
 	mag  float64
 	w, t int
-	a    int
 }
 type hp []heaptriple
 
 func (h hp) Len() int           { return len(h) }
 func (h hp) Less(i, j int) bool { return h[i].mag > h[j].mag }
 func (h hp) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+
+// Doesn't speeds up anything
+// func (h hp) Less(i, j int) bool { return unsafeIndex(h, i).mag > unsafeIndex(h, j).mag }
+// func (h hp) Swap(i, j int) {
+// 	a, b := *unsafeIndex(h, j), *unsafeIndex(h, i)
+// 	*unsafeIndex(h, i), *unsafeIndex(h, j) = a, b
+// }
+// func unsafeIndex(h hp, i int) *heaptriple {
+// 	// I call it pro gamer move.
+// 	return (*heaptriple)(unsafe.Add(unsafe.Pointer(unsafe.SliceData(h)), uintptr(i)*unsafe.Sizeof(h[0])))
+// }
+
 func (h *hp) Push(x any) {
 	*h = append(*h, x.(heaptriple))
 }
@@ -31,7 +42,7 @@ func heapInit(h *hp) {
 	// heapify
 	n := h.Len()
 	for i := n/2 - 1; i >= 0; i-- {
-		heapdown(h, i, n)
+		heapdown(*h, i, n)
 	}
 }
 
@@ -39,7 +50,7 @@ func heapInit(h *hp) {
 // The complexity is O(log n) where n = h.Len().
 func heapPush(h *hp, x any) {
 	h.Push(x)
-	heapup(h, h.Len()-1)
+	heapup(*h, h.Len()-1)
 }
 
 // heapPop removes and returns the minimum element (according to Less) from the heap.
@@ -48,7 +59,7 @@ func heapPush(h *hp, x any) {
 func heapPop(h *hp) heaptriple {
 	n := h.Len() - 1
 	h.Swap(0, n)
-	heapdown(h, 0, n)
+	heapdown(*h, 0, n)
 	return h.Pop()
 }
 
@@ -58,8 +69,8 @@ func heapRemove(h *hp, i int) heaptriple {
 	n := h.Len() - 1
 	if n != i {
 		h.Swap(i, n)
-		if !heapdown(h, i, n) {
-			heapup(h, i)
+		if !heapdown(*h, i, n) {
+			heapup(*h, i)
 		}
 	}
 	return h.Pop()
@@ -70,23 +81,23 @@ func heapRemove(h *hp, i int) heaptriple {
 // but less expensive than, calling [heapRemove](h, i) followed by a Push of the new value.
 // The complexity is O(log n) where n = h.Len().
 func heapFix(h *hp, i int) {
-	if !heapdown(h, i, h.Len()) {
-		heapup(h, i)
+	if !heapdown(*h, i, h.Len()) {
+		heapup(*h, i)
 	}
 }
 
-func heapup(h *hp, j int) {
+func heapup(h hp, j int) {
 	for {
 		i := (j - 1) / 2 // parent
-		if i == j || !h.Less(j, i) {
+		if i == j || !(h[j].mag > h[i].mag) {
 			break
 		}
-		h.Swap(i, j)
+		h[i], h[j] = h[j], h[i]
 		j = i
 	}
 }
 
-func heapdown(h *hp, i0, n int) bool {
+func heapdown(h hp, i0, n int) bool {
 	i := i0
 	for {
 		j1 := 2*i + 1
