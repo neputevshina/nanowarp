@@ -311,6 +311,9 @@ func main() {
 	}
 
 	tsm := nanowarp.New(props.Samplerate, props.Nch, opts)
+	nvls := nanowarp.Envelopes{
+		Pitch: pitch,
+	}
 
 	// Analysis, not warping.
 	if *project != `` {
@@ -318,7 +321,8 @@ func main() {
 			panic(`-project can be only “i” or “o”`)
 		}
 		wsr.Rewind()
-		nvlp := tsm.Project(&withlength{wsr}, phasor, pitch, *project == `o`)
+
+		nvlp := tsm.Project(&withlength{wsr}, phasor, nvls, *project == `o`)
 		nvlp.Mutate(func(bs []nanowarp.Breakpoint) []nanowarp.Breakpoint {
 			for _, b := range bs {
 				fmt.Printf("%d\t%f\n", uint64(b.J), 1/b.V)
@@ -385,7 +389,7 @@ func main() {
 		}()
 	} else {
 		// Warping.
-		tsm.Process(&withlength{wsr}, wsw, phasor, pitch)
+		tsm.Process(&withlength{wsr}, wsw, phasor, nvls)
 	}
 
 	err = wsw.Close()

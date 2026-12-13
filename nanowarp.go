@@ -176,6 +176,12 @@ type Lengther interface {
 	Length() int
 }
 
+type Envelopes struct {
+	Pitch       *Envelope
+	Formant     *Envelope
+	Fundamental *Envelope
+}
+
 // Process pefrorms the time-scale modification of r and writes the result to w.
 //
 // TODO An example of pitch envelope for a 3000-sample signal is:
@@ -185,20 +191,19 @@ type Lengther interface {
 //		nanowarp.Bp(1000, +1),
 //		nanowarp.Bp(2000, -2),
 //		nanowarp.Bp(3000, 0)}
-func (n *Nanowarp) Process(r dspio.GrainReadSeeker, w dspio.SignalWriter, nominal *Phasor, pitch *Envelope) {
-	_ = n.projectProcess("process", r, w, nominal, pitch, false)
+func (n *Nanowarp) Process(r dspio.GrainReadSeeker, w dspio.SignalWriter, phasor *Phasor, nvl Envelopes) {
+	_ = n.projectProcess("process", r, w, phasor, nvl.Pitch, false)
 }
 
 // Project detects transients in a stream and returns a rescaled to the original length stretch coefficient
 // envelope plan.
-func (n *Nanowarp) Project(r dspio.GrainReadSeeker, nominal *Phasor, pitch *Envelope, outputTimescale bool) (coeffs *Envelope) {
-	return n.projectProcess("project", r, nil, nominal, pitch, outputTimescale)
+func (n *Nanowarp) Project(r dspio.GrainReadSeeker, phasor *Phasor, nvl Envelopes, outputTimescale bool) (coeffs *Envelope) {
+	return n.projectProcess("project", r, nil, phasor, nvl.Pitch, outputTimescale)
 }
 
 func (n *Nanowarp) projectProcess(method string, r dspio.GrainReadSeeker, w dspio.SignalWriter, nominal *Phasor, pitch *Envelope, outputTimescale bool) (coeffs *Envelope) {
 	phasor := nominal
 	resamp := n.integratePitch(pitch)
-	// println(resamp, phasor)
 
 	if n.opts.Resets > -2 {
 		po, pi := dspio.GoPipe(2)

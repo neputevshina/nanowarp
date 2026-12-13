@@ -20,9 +20,9 @@ func (n *Nanowarp) integratePitch(pitch *Envelope) *Phasor {
 
 func (n *Nanowarp) bendPhasor(old, ppitch, new *Phasor, onsets []Onset) {
 	tsa := n.warper.hop * n.opts.TransientLength
-	for k := 0; k < len(onsets)-1; k++ {
-		a := onsets[k]
-		b := onsets[k+1]
+	for k := 1; k < len(onsets); k++ {
+		a := onsets[k-1]
+		b := onsets[k]
 		j := old.SampleI(b.I)
 		sa := old.Dx(j)
 		tsa := float64(tsa)
@@ -33,10 +33,10 @@ func (n *Nanowarp) bendPhasor(old, ppitch, new *Phasor, onsets []Onset) {
 		}
 		if b.I-a.I < tsa/sa {
 			// Leave only louder one
-			if a.Power > b.Power {
-				onsets[k] = a
+			if b.Power > a.Power {
+				onsets[k-1] = b
 			}
-			copy(onsets[k:], onsets[k+1:])
+			copy(onsets[k-1:], onsets[k:])
 			onsets = onsets[:len(onsets)-1]
 			k--
 		}

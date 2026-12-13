@@ -6,6 +6,7 @@ import (
 	"os"
 	"time"
 
+	"golang.org/x/exp/constraints"
 	"golang.org/x/term"
 )
 
@@ -46,13 +47,15 @@ func (p *Progress) Set(current, end float64) {
 
 	now := time.Now()
 	elapsed := now.Sub(p.Start)
-	v := (current - p.Prev) / now.Sub(p.Prevt).Seconds()
-	length := p.box.Filt(end / v * float64(time.Second))
+	a := (current - p.Prev) / now.Sub(p.Prevt).Seconds()
+	b := current / elapsed.Seconds()
+	v := p.box.Filt(mix(a, b, unmix(0, end, current)))
+	length := end / v * float64(time.Second)
 	if now.After(p.boxclock.Add(1 * time.Second)) {
 		p.lastbox = time.Duration(length).Round(time.Second)
 		p.boxclock = now
 	}
-	if p.lastbox < 0 {
+	if p.lastbox < 1*time.Second {
 		fmt.Fprint(p.f, elapsed.Round(time.Second), `/...`)
 	} else {
 		fmt.Fprint(p.f, elapsed.Round(time.Second), `/`, p.lastbox)
@@ -60,4 +63,17 @@ func (p *Progress) Set(current, end float64) {
 
 	p.Prev = current
 	p.Prevt = now
+}
+
+// mix is a linear interpolation.
+func mix[F constraints.Float](a, b, x F) F {
+	return a*(1-x) + b*x
+}
+
+// unmix is a linear extrapolation.
+func unmix[F constraints.Float](a, b, x F) F {
+	if a == b {
+		return a
+	}
+	return (x - a) / (b - a)
 }
