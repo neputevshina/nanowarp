@@ -134,9 +134,12 @@ Quality and behavior:
 	Behavior of limiting of magnitude spectrum by local group delay.
 	Tries to bring back horizontal consistency that was lost at the stretch.
 	0 disables it.
-	1 enables it.
+	1 uses square root law.
+	2 uses linear law.
 	When it's disabled, Nanowarp sounds colder, harsher, but more believable and true to original.
-	If enabled it sounds smoother, leaves feelings intact, but sounds obviously manipulated.
+	If set to 1 it sounds smoother, leaves feelings intact, but sounds obviously manipulated, 
+	and plastic in a pleasant and musical way.
+	2 is somewhere between, probably how it should sound.
 	On extreme stretches it mitigates transient triplication.
 	Default is 0.
   -th

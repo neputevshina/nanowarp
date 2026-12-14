@@ -253,16 +253,20 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, stretch float64, reset,
 		for w := range a.X {
 			// Limit the horizontal bin displacement by reshaping the phase gradient norm.
 			// Should be a more consistent method than simply cutting mags by LGD threshold.
-			//
-			// Shaping F doesn't matter much, since vertical arrows will remain mostly the same, but
-			// we will need reading Xt and Xd with lookahead, and we also will need another buffer
-			// for original F because it will become M for stereo.
 			if a.F[w] > 0 {
 				disp := abs((grainwrap(n.nbuf, real(a.Ft[w]/a.Fx[w])) / float64(n.nbuf/2)))
 				if disp == 1 {
 					a.Fl[w] = 0
 				} else {
-					a.Fl[w] = math.Sqrt((1 - min(1, disp*stretch)) / (1 - disp))
+					if n.root.opts.TriplicationFix == 1 {
+						// Best sweep response in mid to high frequencies.
+						// Best meaning most similar to the ground truth sweep
+						// of the same speed.
+						a.Fl[w] = math.Sqrt((1 - min(1, disp*stretch)) / (1 - disp))
+					} else {
+						// Best in 10kHz+. Should be the ideal, but isn't.
+						a.Fl[w] = (1 - min(1, disp*stretch)) / (1 - disp)
+					}
 				}
 				a.Fa[w] *= a.Fl[w]
 			}
@@ -270,6 +274,10 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, stretch float64, reset,
 	} else {
 		fill(a.Fl, 1)
 	}
+
+	// oscope.Enable = true
+	// oscope.Oscope(slices.Clone(a.Fa), oscope.Name(`spectrum`))
+	// oscope.Oscope(slices.Clone(a.Fl), oscope.Name(`lgd`))
 
 	// Obtain PGHI with lookahead... (1)
 	var arrows [][2]int
