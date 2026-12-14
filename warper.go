@@ -263,6 +263,8 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, stretch float64, reset,
 				a.Fa[w] *= a.Fl[w]
 			}
 		}
+	} else {
+		fill(a.Fl, 1)
 	}
 
 	// Obtain PGHI with lookahead... (1)
