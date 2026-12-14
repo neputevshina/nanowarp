@@ -19,7 +19,6 @@ func (h hp) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
 // 	*unsafeIndex(h, i), *unsafeIndex(h, j) = a, b
 // }
 // func unsafeIndex(h hp, i int) *heaptriple {
-// 	// I call it pro gamer move.
 // 	return (*heaptriple)(unsafe.Add(unsafe.Pointer(unsafe.SliceData(h)), uintptr(i)*unsafe.Sizeof(h[0])))
 // }
 

@@ -70,11 +70,11 @@ func detectorNew(nfft, fs, nch int, onsetevery int) (n *detector) {
 	return
 }
 
-func (n *detector) noveltyCurveProcess(ar dspio.SignalReader, aw dspio.SignalWriter) (err error) {
-	if gr, ok := ar.(*dspio.GrainReader); ok && gr.Hop != gr.N() {
-		panic(`onsetFunctionWriter: non-overlapping reader required`)
-	}
-	gr := dspio.NewOfflineGrainReader(n.nfft, n.hop, ar)
+func (n *detector) noveltyCurveProcess(ar dspio.GrainSeeker, aw dspio.SignalWriter) (err error) {
+	// if gr, ok := ar.(*dspio.GrainReader); ok && gr.Hop != gr.N() {
+	// 	panic(`onsetFunctionWriter: non-overlapping reader required`)
+	// }
+	// gr := dspio.NewOfflineGrainReader(n.nfft, n.hop, ar)
 	gw := dspio.NewOfflineOfflineGrainWriter(n.nfft, n.hop, aw)
 	gs := make([][]float64, n.nch)
 	for ch := range gs {
@@ -83,8 +83,12 @@ func (n *detector) noveltyCurveProcess(ar dspio.SignalReader, aw dspio.SignalWri
 
 	fr := make([]float64, n.nbuf)
 	fl := make([]float64, n.nbuf)
+	// i := int64(-n.hop)
+	i := int64(0)
 	for {
-		_, err := gr.SignalRead(nil, gs)
+		// _, err := gr.SignalRead(nil, gs)
+		err = ar.GrainSeek(nil, i, gs)
+		i += int64(n.hop)
 		if err != nil {
 			if err == io.EOF {
 				return nil

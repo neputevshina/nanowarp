@@ -14,9 +14,7 @@ type Nanowarp struct {
 	warper   *warper
 	detector *detector
 
-	opts      Options
-	stretch   float64
-	semitones float64
+	opts Options
 }
 
 // Options contains configuration options for Nanowarp.

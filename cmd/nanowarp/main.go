@@ -51,15 +51,17 @@ var th = flag.Int("th", 5, `PGHI transient ridge height.`)
 var project = flag.String("project", "", `Output tab-separated envelope of stretch coefficients for the input audio to stdout.`)
 var memprofile = flag.String("memprofile", "", "write memory profile to `file`")
 
+var versionString string
+
 func init() {
+	buildinfo, _ := debug.ReadBuildInfo()
+	versionString = fmt.Sprint(`nanowarp `, buildinfo.Main.Version, ` (`, runtime.Version(), `)`)
 	flag.Usage = func() {
-		buildinfo, _ := debug.ReadBuildInfo()
+
 		fmt.Fprint(flag.CommandLine.Output(),
-			`Nanowarp `,
-			buildinfo.Main.Version, ` (`, runtime.Version(),
-			`)
+			versionString, `
 Audio time stretching algorithm
-© 2025-2026 neputevshina
+Copyright 2025-2027 neputevshina
 https://github.com/neputevshina/nanowarp
 
 Basic usage:
@@ -85,9 +87,8 @@ Basic usage:
 Quality and behavior:
   -q int
 	Set algorithm quality.
-	-1: Forcefully use brute force approximation to PGHI. Less transparent, 20% faster.
-	0:  Adaptive, uses both PGHI and brute force.
-	1:  Forcefully use PGHI.
+	-1: Use greedy PGHI approximation. Less transparent, 20% faster.
+	0:  Use PGHI.
   -resets int
 	Time and phase resets:
 	-2: Don't perform transient separation, output raw PVDR without phase resets.
@@ -98,7 +99,9 @@ Quality and behavior:
 	    use original phase otherwise.
 	    Very little to no artifacts, but noticeable slight loss in clarity.
   -nfft int
-	Base window size in samples at 48000 Hz. Discriminates between bass and pulsation.
+	Base window size in samples at 48000 Hz. 
+	Discriminates between bass and pulsation.
+	Gets corrected for input sample rate.
 	Lower values give more clarity at the cost of increasing lowest possible note.
 	The correct value tends to correspond to half of the frequency
 	of the lowest fundamental in the signal.
