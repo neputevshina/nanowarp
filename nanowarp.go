@@ -245,6 +245,7 @@ func (n *Nanowarp) projectProcess(method string, r dspio.GrainReadSeeker, w dspi
 			}
 		}()
 		wg.Wait()
+		return
 	}
 
 	panic(`sorry, won't work now, try commit ca91c047`)
