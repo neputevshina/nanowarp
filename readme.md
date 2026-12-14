@@ -108,7 +108,7 @@ but currently sounds best on audio data with aforementioned parameters.
 [Listen here](https://mega.nz/folder/ayZwxaAA#pcw2-oE-lwXRmPC6g4fg6w).
 
 ## Notes and todo
-- [ ] Parallel detection and warping.
+- [x] Parallel detection and warping.
 - [ ] Speed-up and improve the frequency response of the resampler.
 - [ ] Improve onset detection.
 - [ ] Check the pitched phasor bending, it adds more interruptions than expected.
@@ -124,6 +124,8 @@ but currently sounds best on audio data with aforementioned parameters.
 - [ ] Hypothesis: OfflineGrainReader and OfflineToOfflineGrainWriter to be removed. 
       Plain GrainReader and RegularToOfflineGrainWriter can be paired.
 - [ ] [Use a better H for PGHI.](https://arxiv.org/pdf/2604.25681)
+- [ ] Calibrate LGD and CIF formulas
+- [ ] Is it possible to make -q -1 be identical to PGHI?
 -----
 - Idea: harmonic phase locking. Propagate phase vertically from detected ridges by harmonics. Dilated 
   traces (-if) will work perfectly for that.
@@ -159,10 +161,6 @@ but currently sounds best on audio data with aforementioned parameters.
 - cmd/nanowarp: Ableton Live Clip (.asd) to timemap converter.
 - cmd/nanowarp: allow external onset detectors. ~~Already possible with right timemap, 
   algorithm does phase reset on any region with Dy = 1.~~ Nowadays it is not true.
-### Unsolved
-- [ ] Effects of large LGD values
-- [ ] Calibrate LGD and CIF formulas
-- [ ] Is it possible to make -q -1 be identical to PGHI?
 
 ## Known issues
 - It really hates detecting transients in guitars. Bass guitars too. Expect smudged attacks sometimes.

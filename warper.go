@@ -102,7 +102,7 @@ func warperNew(nbuf, osamp, nch int, nanowarp *Nanowarp) (n *warper) {
 	return
 }
 
-func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scan, speed *Phasor) error {
+func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstream chan Phasorpoint, speed *Phasor) error {
 	nch := in.NchRead()
 	get := func() [][]float64 { return make2[float64](nch, n.nbuf) }
 	progress := n.root.opts.Progress
@@ -116,7 +116,7 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scan, spe
 	if progress != nil {
 		progress <- Progress{
 			Current: 0,
-			End:     scan.end.J,
+			End:     speed.end.J,
 			Process: `Warping`}
 		defer func() {
 			close(progress)
@@ -124,7 +124,22 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scan, spe
 	}
 	var err, srr error
 	init := true
+	// FIXME This is stupid.
+	scan, _ := NewPhasor([]Phasorpoint{Pp(0, 0)})
+	scan.Mutate(func(p []Phasorpoint) []Phasorpoint {
+		return append(p, <-scanstream)
+	})
 	for j := -n.nbuf / 2; err == nil; j += n.hop {
+		if float64(j) > scan.elems[len(scan.elems)-1].J {
+			scan.Mutate(func(p []Phasorpoint) []Phasorpoint {
+				str := <-scanstream
+				if str == (Phasorpoint{}) {
+					srr = io.EOF
+					return p
+				}
+				return append(p, str)
+			})
+		}
 		i := int(scan.SampleJ(float64(j)))
 		ni := int(scan.SampleJ(float64(j + n.hop)))
 		c := 1 / scan.Dy(float64(j)) // Stretch, inverse of scan speed, which Dy is.
@@ -133,7 +148,7 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scan, spe
 		if progress != nil && j/fivesec > tsc {
 			progress <- Progress{
 				Current:      float64(j),
-				End:          scan.end.J,
+				End:          speed.end.J,
 				Process:      `Warping`,
 				HarshFrames:  n.stats.HarshFrames,
 				SmoothFrames: n.stats.SmoothFrames,
@@ -141,6 +156,7 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scan, spe
 			tsc = j / fivesec
 		}
 
+		n.root.seekmux.Lock()
 		// 1-grain lookahead for ridge detector.
 		// TODO If “const ana - var syn” hop size for shrinks scheme will
 		//	be implemented, lookahead might me unnecessary.
@@ -152,6 +168,8 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scan, spe
 			}
 		}
 		srr = in.GrainSeek(srr, int64(ni-n.nbuf/2), future)
+		n.root.seekmux.Unlock()
+
 		if srr != nil && srr != io.EOF {
 			return srr
 		}
@@ -174,8 +192,8 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scan, spe
 		if srr == io.EOF { // Final frame
 			if progress != nil {
 				progress <- Progress{
-					Current:      scan.end.J,
-					End:          scan.end.J,
+					Current:      speed.end.J,
+					End:          speed.end.J,
 					Process:      `Warping`,
 					HarshFrames:  n.stats.HarshFrames,
 					SmoothFrames: n.stats.SmoothFrames}

@@ -14,6 +14,8 @@ import (
 const sfscale = 128
 
 type detector struct {
+	root *Nanowarp
+
 	nfft  int
 	nbuf  int
 	nch   int
@@ -34,13 +36,14 @@ type dbufs struct {
 	L, PL, PPL    [][]complex128
 }
 
-func detectorNew(nfft, fs, nch int, onsetevery int) (n *detector) {
+func detectorNew(nfft, fs, nch int, onsetevery int, nanowarp *Nanowarp) (n *detector) {
 	nfft = pffft.NearestNfft(nfft)
 	nbuf := nfft
 	nbins := nfft/2 + 1
 	olap := 16
 
 	n = &detector{
+		root:  nanowarp,
 		nfft:  nfft,
 		nbins: nbins,
 		nbuf:  nbuf,
@@ -85,7 +88,10 @@ func (n *detector) noveltyCurveProcess(ar dspio.GrainSeeker, aw dspio.SignalWrit
 	fl := make([]float64, n.nbuf)
 	i := int64(0)
 	for {
+		n.root.seekmux.Lock()
 		err = ar.GrainSeek(nil, i, gs)
+		n.root.seekmux.Unlock()
+
 		i += int64(n.hop)
 		if err != nil {
 			if err == io.EOF {

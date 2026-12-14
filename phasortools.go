@@ -90,15 +90,15 @@ func (n *Nanowarp) bendPhasorStream(old, ppitch *Phasor, new chan Phasorpoint, o
 			}
 			if b.I-a.I < tsa/sa {
 				// Leave only louder one
-				if b.Power > a.Power {
-					a = b
+				if a.Power > b.Power {
+					b = a
 				}
 			}
 		}
 
 		// TODO: Support non-monotonic phasors.
 		//	 Bend onset phasor with initial phasor.
-		i := a.I
+		i := b.I
 		r := float64(tsa / 2)
 
 		// Apply pitch phasor through speed phasor so result
@@ -117,6 +117,8 @@ func (n *Nanowarp) bendPhasorStream(old, ppitch *Phasor, new chan Phasorpoint, o
 		// FIXME Losing phasor's points in between onsets.
 		new <- Phasorpoint{I: i - r, J: j - r, reset: true}
 		new <- Phasorpoint{I: i + r, J: j + r}
+		a = b
 	}
 	new <- Phasorpoint{I: a.I + float64(tsa/2), J: ppitch.elems[len(ppitch.elems)-1].I}
+	close(new)
 }

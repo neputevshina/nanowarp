@@ -15,6 +15,8 @@ type Nanowarp struct {
 	detector *detector
 
 	opts Options
+
+	seekmux sync.Mutex
 }
 
 // Options contains configuration options for Nanowarp.
@@ -163,7 +165,7 @@ func new(channels int, samplerate int, opts *Options) (n *Nanowarp) {
 	}
 
 	n.warper = warperNew(scale(float64(opts.BaseNFFT)), 2, channels, n)
-	n.detector = detectorNew(scale(1024), samplerate, channels, opts.PickingMs)
+	n.detector = detectorNew(scale(1024), samplerate, channels, opts.PickingMs, n)
 
 	return
 }
@@ -205,10 +207,11 @@ func (n *Nanowarp) projectProcess(method string, r dspio.GrainReadSeeker, w dspi
 
 	if n.opts.Resets > -2 {
 		po, pi := dspio.GoPipe(2)
+		po1, pi1 := dspio.GoPipe(r.NchRead())
 		wg := sync.WaitGroup{}
-		wg.Add(3)
-		sam := make([]Onset, 0)
+		wg.Add(5)
 		onsc := make(chan Onset)
+		phsc := make(chan Phasorpoint)
 		go func() {
 			defer wg.Done()
 			err := n.detector.noveltyCurveProcess(r, pi)
@@ -225,60 +228,32 @@ func (n *Nanowarp) projectProcess(method string, r dspio.GrainReadSeeker, w dspi
 			}
 		}()
 		go func() {
-			filelen := 0.
-
-			l, ok := r.(Lengther)
-			if ok {
-				filelen = float64(l.Length())
-			}
-
 			defer wg.Done()
-			for o := range onsc {
-				if n.opts.Progress != nil {
-					if !ok {
-						filelen = o.I
-					}
-					n.opts.Progress <- Progress{
-						Current: o.I,
-						End:     filelen,
-						Process: "Analysis",
-					}
-				}
-				sam = append(sam, o)
+			n.bendPhasorStream(nominal, resamp, phsc, onsc)
+		}()
+		go func() {
+			defer wg.Done()
+			grw := dspio.NewRegularToOfflineGrainWriter(n.warper.nbuf, n.warper.hop, pi1)
+			n.warper.process(r, grw, phsc, nominal)
+			pi1.Close()
+		}()
+		go func() {
+			defer wg.Done()
+			err := ResampleProcess(po1, w, resamp)
+			if err != nil {
+				panic(err)
 			}
 		}()
 		wg.Wait()
-
-		c := phasor.Clone()
-		n.bendPhasor(phasor, resamp, c, sam)
-
-		phasor = c
 	}
+
+	panic(`sorry, won't work now, try commit ca91c047`)
 
 	// TODO Remap pitch to phasor if not detecting transients.
 	// 	Just go through each point of phasor and apply resamp to
 	// 	it like in bendPhasor().
 
 	switch method {
-	case "process":
-		po, pi := dspio.GoPipe(r.NchRead())
-		wg := sync.WaitGroup{}
-		wg.Add(2)
-		go func() {
-			defer wg.Done()
-			grw := dspio.NewRegularToOfflineGrainWriter(n.warper.nbuf, n.warper.hop, pi)
-			n.warper.process(r, grw, phasor, nominal)
-			pi.Close()
-		}()
-		go func() {
-			defer wg.Done()
-			err := ResampleProcess(po, w, resamp)
-			if err != nil {
-				panic(err)
-			}
-		}()
-		wg.Wait()
-
 	case "project":
 		bps := []Breakpoint{}
 		phasor.Mutate(func(p []Phasorpoint) []Phasorpoint {
