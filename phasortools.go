@@ -114,6 +114,7 @@ func (n *Nanowarp) bendPhasorStream(old, ppitch *Phasor, new chan Phasorpoint, o
 			r = max(x, 1) * hop
 		}
 
+		// FIXME Losing phasor's points in between onsets.
 		new <- Phasorpoint{I: i - r, J: j - r, reset: true}
 		new <- Phasorpoint{I: i + r, J: j + r}
 	}

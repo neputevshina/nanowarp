@@ -56,7 +56,7 @@ type wbufs struct {
 	W, Wr, Wd, Wt        []float64      // Window functions: analysis, synthesis (dual), derivative of W, time-weighted W
 	X, Fx, Y, Xd, Xt, Pp []complex128   // Complex spectra
 	C, Co                [][]complex128 // Channel differences, original channels
-	Mp                   []float64      `size:"nbins"` // [warper.compensate] factor cache
+	Mp, Ml               []float64      `size:"nbins"` // [warper.compensate] factor cache
 }
 
 func warperNew(nbuf, osamp, nch int, nanowarp *Nanowarp) (n *warper) {
@@ -240,6 +240,22 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, stretch float64, reset,
 	enfft(a.Xd, a.Wd, a.Mid)
 	enfft(a.Xt, a.Wt, a.Mid)
 
+	if n.root.opts.TriplicationFix > 0 {
+		for w := range a.X {
+			// Limit the horizontal bin displacement by reshaping the phase gradient norm.
+			// Should be a more consistent method than simply cutting mags by LGD threshold.
+			//
+			// Shaping F doesn't matter much, since vertical arrows will remain mostly the same, but
+			// we will need reading Xt and Xd with lookahead, and we also will need another buffer
+			// for original F because it will become M for stereo.
+			if a.M[w] > 0 {
+				disp := abs((grainwrap(n.nbuf, real(a.Xt[w]/a.X[w])) / float64(n.nbuf/2)))
+				a.Ml[w] = math.Sqrt((1 - min(1, disp*stretch)) / (1 - disp))
+				a.M[w] *= a.Ml[w]
+			}
+		}
+	}
+
 	// Obtain PGHI with lookahead... (1)
 	var arrows [][2]int
 	switch n.root.opts.Quality {
@@ -292,43 +308,9 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, stretch float64, reset,
 			}
 			continue
 		}
-
-		zeroout := false
-		v := 1.
-		if n.root.opts.TriplicationFix > 0 {
-			// Limit the horizontal bin displacement by reshaping the phase gradient norm.
-			if a.M[w] > 0 {
-				disp := abs((grainwrap(n.nbuf, real(a.Xt[w]/a.X[w])) / float64(n.nbuf/2)))
-				v = (1 - min(1, disp*stretch)) / (1 - disp)
-			}
-			// Limit the horizontal bin displacement by limiting the LGD.
-			// This suppresses the transient triplication at large coefficients.
-			// m := float64(n.nbuf/2) / stretch
-			// acausal := disp >= m
-			// bothcausal := abs(disp) >= m
-			// switch n.root.opts.TriplicationFix {
-			// case 3:
-			// 	if stretch >= 4 {
-			// 		zeroout = bothcausal
-			// 	} else {
-			// 		zeroout = false
-			// 	}
-			// case 1:
-			// 	zeroout = acausal
-			// case 2:
-			// 	zeroout = bothcausal
-			// default:
-			// 	panic(`incorrect value for nanowarp.Options.TriplicationFix`)
-			// }
-		}
-		if zeroout {
-			a.Y[w] = 0
-			continue
-		}
-
 		// Receive normals from the current phase and apply energy compensation,
 		// if not resetting.
-		a.Y[w] = cmplx.Rect(v*a.Mp[w], a.Ph[w])
+		a.Y[w] = cmplx.Rect(a.Mp[w]*a.Ml[w], a.Ph[w])
 	}
 	copy(a.P, a.M)
 	copy(a.Past, a.Ph)

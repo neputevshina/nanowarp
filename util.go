@@ -207,13 +207,6 @@ func abs[T constraints.Signed | constraints.Float](a T) T {
 	return a
 }
 
-func absmax[T constraints.Signed | constraints.Float](a, b T) T {
-	if abs(a) > abs(b) {
-		return a
-	}
-	return b
-}
-
 func boolfloat(b bool) float64 {
 	if b {
 		return 1

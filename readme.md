@@ -82,9 +82,9 @@ Like in original implementation of PVDR, FFT is oversampled by factor of 2 with 
 Stereo coherence is obtained through stretching mono and adding complex phase difference of 
 respective side channels after stretching back[4].
 
-Transient triplication, characteristic to all PVDRs, can be mitigated by removing all bins where 
-absolute LGD[2], or horizontal bin displacement ($\lvert{{d\varphi}\over{d\omega}}\rvert$) is greater than 
-half analysis hop size. This mechanism can be enabled using the Hyperparams.TriplicationFix parameter or 
+Transient triplication, characteristic to all PVDRs, is mitigated by reshaping the magnitude 
+buffer by log difference between stretched LGD[2] and stretched and truncated LGD.
+This mechanism can be enabled using the Hyperparams.TriplicationFix parameter or 
 `-triplefix` flag in CLI.
 It is disabled by default because it's the main source of stuttering of tonal components in practical
 stretch range (≤2).

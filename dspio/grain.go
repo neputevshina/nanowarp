@@ -222,7 +222,9 @@ var _ SignalWriter = &GrainWriter{}
 // from the input at the given left-aligned offset from the start of the input.
 // Left-aligned means that offset corresponds to index 0 of the grain.
 //
-// TODO Probably it's a good idea to allow specifying grain alignment in samples.
+// Reading before the start of the stream is allowed as long as negative offset is
+// greater or equal to negative grain size.
+// Reading at the end of the stream (offset == len(stream)) results in EOF.
 type GrainSeeker interface {
 	NchRead() int
 	GrainSeek(prr error, offset int64, out [][]float64) error
