@@ -266,10 +266,12 @@ func decodeCompanded(r *Decoder, bbuf []byte, buf [][]float64, ulaw bool) {
 
 func decodeInteger(r *Decoder, nbits int, bbuf []byte, buf [][]float64) {
 	nch := int(r.fmtchunk.NChannels)
+	s := [8]byte{}
 	for i := range buf[0] {
 		for ch := range nch {
-			s := bbuf[(i*nch+ch)*int(r.fmtchunk.NBlockAlign)/nch:]
-			sa := binary.LittleEndian.Uint64(s)
+			clear(s[:])
+			copy(s[:], bbuf[(i*nch+ch)*int(r.fmtchunk.NBlockAlign)/nch:])
+			sa := binary.LittleEndian.Uint64(s[:])
 			sa += 1 << (nbits - 1)
 			sa &= uint64(1<<nbits - 1)
 			buf[ch][i] = float64(sa)/float64(int(1)<<(nbits-1)) - 1
