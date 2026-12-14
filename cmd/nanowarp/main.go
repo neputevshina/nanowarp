@@ -131,11 +131,13 @@ Quality and behavior:
 	Please note that this setting is competing with -poolms, set it up accordingly.
 	Default is 6.
   -triplefix
-	Behavior of limiting of local group delay.
-	-1 fully disables it.
-	0 same as 2 but for coefficients greater than 4.
-	1 forces limiting only for anti-causal displacement.
-	2 forces limiting for all displacement.
+	Behavior of limiting of magnitude spectrum by local group delay.
+	Tries to bring back horizontal consistency that was lost at the stretch.
+	0 disables it.
+	1 enables it.
+	When it's disabled, Nanowarp sounds colder, harsher, but more believable and true to original.
+	If enabled it sounds smoother, leaves feelings intact, but sounds obviously manipulated.
+	On extreme stretches it mitigates transient triplication.
 	Default is 0.
   -th
 	Minimum amount of frequency bins a trajectory must travel in one frame to be destroyed.

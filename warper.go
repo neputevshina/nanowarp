@@ -259,7 +259,11 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, stretch float64, reset,
 			// for original F because it will become M for stereo.
 			if a.F[w] > 0 {
 				disp := abs((grainwrap(n.nbuf, real(a.Ft[w]/a.Fx[w])) / float64(n.nbuf/2)))
-				a.Fl[w] = math.Sqrt((1 - min(1, disp*stretch)) / (1 - disp))
+				if disp == 1 {
+					a.Fl[w] = 0
+				} else {
+					a.Fl[w] = math.Sqrt((1 - min(1, disp*stretch)) / (1 - disp))
+				}
 				a.Fa[w] *= a.Fl[w]
 			}
 		}

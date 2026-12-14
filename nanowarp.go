@@ -261,7 +261,7 @@ func (n *Nanowarp) projectProcess(method string, r dspio.GrainReadSeeker, w dspi
 
 	switch method {
 	case "process":
-		po, pi := dspio.GoPipe(2)
+		po, pi := dspio.GoPipe(r.NchRead())
 		wg := sync.WaitGroup{}
 		wg.Add(2)
 		go func() {
