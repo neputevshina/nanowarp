@@ -102,7 +102,7 @@ func warperNew(nbuf, osamp, nch int, nanowarp *Nanowarp) (n *warper) {
 	return
 }
 
-func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstream chan Phasorpoint, speed *Phasor) error {
+func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstream chan Phasorpoint, endj float64, speed *Phasor) error {
 	nch := in.NchRead()
 	get := func() [][]float64 { return make2[float64](nch, n.nbuf) }
 	progress := n.root.opts.Progress
@@ -116,7 +116,7 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstrea
 	if progress != nil {
 		progress <- Progress{
 			Current: 0,
-			End:     speed.end.J,
+			End:     endj,
 			Process: `Warping`}
 		defer func() {
 			close(progress)
@@ -148,7 +148,7 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstrea
 		if progress != nil && j/fivesec > tsc {
 			progress <- Progress{
 				Current:      float64(j),
-				End:          speed.end.J,
+				End:          endj,
 				Process:      `Warping`,
 				HarshFrames:  n.stats.HarshFrames,
 				SmoothFrames: n.stats.SmoothFrames,
@@ -192,8 +192,8 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstrea
 		if srr == io.EOF { // Final frame
 			if progress != nil {
 				progress <- Progress{
-					Current:      speed.end.J,
-					End:          speed.end.J,
+					Current:      endj,
+					End:          endj,
 					Process:      `Warping`,
 					HarshFrames:  n.stats.HarshFrames,
 					SmoothFrames: n.stats.SmoothFrames}
