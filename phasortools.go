@@ -21,30 +21,31 @@ func (n *Nanowarp) integratePitch(pitch *Envelope) *Phasor {
 func (n *Nanowarp) bendPhasor(old, ppitch, new *Phasor, onsets []Onset) {
 	tsa := n.warper.hop * n.opts.TransientLength
 	for k := 1; k < len(onsets); k++ {
-		a := onsets[k-1]
-		b := onsets[k]
-		j := old.SampleI(b.I)
-		sa := old.Dx(j)
-		tsa := float64(tsa)
-		if sa < 1 {
-			hop := float64(n.warper.hop)
-			x, _ := math.Modf(tsa * sa / hop)
-			tsa = max(x, 1) * hop
-		}
-		if b.I-a.I < tsa/sa {
-			// Leave only louder one
-			if b.Power > a.Power {
-				onsets[k-1] = b
+		{
+			a := onsets[k-1]
+			b := onsets[k]
+			j := old.SampleI(b.I)
+			sa := old.Dx(j)
+			tsa := float64(tsa)
+			if sa < 1 {
+				hop := float64(n.warper.hop)
+				x, _ := math.Modf(tsa * sa / hop)
+				tsa = max(x, 1) * hop
 			}
-			copy(onsets[k-1:], onsets[k:])
-			onsets = onsets[:len(onsets)-1]
-			k--
+			if b.I-a.I < tsa/sa {
+				// Leave only louder one
+				if b.Power > a.Power {
+					onsets[k-1] = b
+				}
+				copy(onsets[k-1:], onsets[k:])
+				onsets = onsets[:len(onsets)-1]
+				k--
+			}
 		}
-	}
-	for k := 0; k < len(onsets)-1; k++ {
+
 		// TODO: Support non-monotonic phasors.
 		//	 Bend onset phasor with initial phasor.
-		i := onsets[k].I
+		i := onsets[k-1].I
 		r := float64(tsa / 2)
 
 		// Apply pitch phasor through speed phasor so result
@@ -72,4 +73,9 @@ func (n *Nanowarp) bendPhasor(old, ppitch, new *Phasor, onsets []Onset) {
 		f[len(f)-1].J = ppitch.elems[len(ppitch.elems)-1].I
 		return f
 	})
+}
+
+type phasorStream struct {
+	ch  chan Phasorpoint
+	end Phasorpoint
 }

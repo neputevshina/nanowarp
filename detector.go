@@ -83,10 +83,8 @@ func (n *detector) noveltyCurveProcess(ar dspio.GrainSeeker, aw dspio.SignalWrit
 
 	fr := make([]float64, n.nbuf)
 	fl := make([]float64, n.nbuf)
-	// i := int64(-n.hop)
 	i := int64(0)
 	for {
-		// _, err := gr.SignalRead(nil, gs)
 		err = ar.GrainSeek(nil, i, gs)
 		i += int64(n.hop)
 		if err != nil {
@@ -97,7 +95,6 @@ func (n *detector) noveltyCurveProcess(ar dspio.GrainSeeker, aw dspio.SignalWrit
 		}
 
 		c := n.superflux(gs)
-		// e.SignalWrite(nil, [][]float64{{c}})
 
 		fill(fl, c)
 		mul(fl, n.a.Wr)
