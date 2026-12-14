@@ -321,7 +321,7 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, stretch float64, reset,
 		}
 		// Receive normals from the current phase and apply energy compensation,
 		// if not resetting.
-		a.Y[w] = cmplx.Rect(a.Mp[w]*a.Fl[w], a.Ph[w])
+		a.Y[w] = cmplx.Rect(a.Mp[w], a.Ph[w])
 	}
 	copy(a.P, a.M)
 	copy(a.Past, a.Ph)
