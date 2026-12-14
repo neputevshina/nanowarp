@@ -66,13 +66,17 @@ Nanowarp is a “phase vocoder done right”[1] type of algorithm where partial 
 of phase are obtained through time-frequency reassignment[2]. This way accurate phase-time 
 advance can be obtained using only one windowed grain instead of two for simplicity.
 
-A phase ramp for the entire output signal is generated. Onsets are detected using a variant 
-of Superflux method[3]. If onset is detected, phase ramp will have a derivative (scan speed) of 
-1 in a region around detected onset. Starting points of these sample regions are scaled by the 
-stretch size, and points between regions are linearly interpolated.
+Nanowarp consists of three main processes: onset detection, warping and resampling. 
+All three are performed in parallel.
 
-Then the large-grained (nfft=3600@48kHz by default) PVDR is applied, using phase ramp curve for input 
-sample indexes. PVDR is applied in two steps: first, integration directions (arrows) are detected.
+A phase ramp based on target coefficients for the entire output signal is generated. 
+Onsets are detected using a variant of Superflux method[3]. If onset is detected, phase ramp 
+will have a derivative (scan speed) of 1 in a region around detected onset. Starting points 
+of these sample regions are scaled by the stretch size, and points between regions are 
+linearly interpolated.
+
+While onsets are detected, the large-grained (nfft=3600@48kHz by default) PVDR is applied, 
+using phase ramp curve for input sample indexes. PVDR is applied in two steps: first, integration directions (arrows) are detected.
 If `Quality` parameter set to -1, Nanowarp uses faster greedy local maximum arrow detection instead of PGHI, which uses priority queue.
 Sources of these arrows (ridges) are extracted too. Then, phase is accumulated from partial derivatives by interpreting the arrows. 
 If current frame speed is 1, phase accumulator is reset, except ridges from previous 
@@ -86,8 +90,7 @@ Transient triplication, characteristic to all PVDRs, is mitigated by reshaping t
 buffer by log difference between stretched LGD[2] and stretched and truncated LGD.
 This mechanism can be enabled using the Hyperparams.TriplicationFix parameter or 
 `-triplefix` flag in CLI.
-It is disabled by default because it's the main source of stuttering of tonal components in practical
-stretch range (≤2).
+It is disabled by default because of controversial (at least to my ears) effects for quality.
 
 Pitch shifting is done through stretching and resampling. Stretch phasor is modified according to
 the pitch envelope, which is then compensated in the resampler. The resampler is a 30-point fractional delay sinc filter bank 
@@ -214,9 +217,3 @@ the header and link the object, no extra system headers required.
 
 Don't use gccgo as it is obsolete.
 See also [documentation on Go interop with C](https://pkg.go.dev/cmd/cgo#hdr-C_references_to_Go).
-
-Any Go code can not be used in an audio plugin (e.g. VST), since every new copy of a plugin (or even
-any other plugin using Go code) will create it's own copy of a Go runtime, which is not supported.
-Go in plugins require a runtime that supports being dynamically linked a la .NET. 
-Having a bunch of go1.xx.x.dll in %WINDIR% would be very funny.
-
