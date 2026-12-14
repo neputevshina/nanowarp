@@ -294,27 +294,32 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, stretch float64, reset,
 		}
 
 		zeroout := false
+		v := 1.
 		if n.root.opts.TriplicationFix > 0 {
+			// Limit the horizontal bin displacement by reshaping the phase gradient norm.
+			if a.M[w] > 0 {
+				disp := abs((grainwrap(n.nbuf, real(a.Xt[w]/a.X[w])) / float64(n.nbuf/2)))
+				v = (1 - min(1, disp*stretch)) / (1 - disp)
+			}
 			// Limit the horizontal bin displacement by limiting the LGD.
 			// This suppresses the transient triplication at large coefficients.
-			disp := grainwrap(n.nbuf, real(a.Xt[w]/a.X[w]))
-			m := float64(n.nbuf/2) / stretch
-			acausal := disp >= m
-			bothcausal := abs(disp) >= m
-			switch n.root.opts.TriplicationFix {
-			case 3:
-				if stretch >= 4 {
-					zeroout = bothcausal
-				} else {
-					zeroout = false
-				}
-			case 1:
-				zeroout = acausal
-			case 2:
-				zeroout = bothcausal
-			default:
-				panic(`incorrect value for nanowarp.Options.TriplicationFix`)
-			}
+			// m := float64(n.nbuf/2) / stretch
+			// acausal := disp >= m
+			// bothcausal := abs(disp) >= m
+			// switch n.root.opts.TriplicationFix {
+			// case 3:
+			// 	if stretch >= 4 {
+			// 		zeroout = bothcausal
+			// 	} else {
+			// 		zeroout = false
+			// 	}
+			// case 1:
+			// 	zeroout = acausal
+			// case 2:
+			// 	zeroout = bothcausal
+			// default:
+			// 	panic(`incorrect value for nanowarp.Options.TriplicationFix`)
+			// }
 		}
 		if zeroout {
 			a.Y[w] = 0
@@ -323,7 +328,7 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, stretch float64, reset,
 
 		// Receive normals from the current phase and apply energy compensation,
 		// if not resetting.
-		a.Y[w] = cmplx.Rect(a.Mp[w], a.Ph[w])
+		a.Y[w] = cmplx.Rect(v*a.Mp[w], a.Ph[w])
 	}
 	copy(a.P, a.M)
 	copy(a.Past, a.Ph)

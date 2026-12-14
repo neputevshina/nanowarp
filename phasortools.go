@@ -75,7 +75,47 @@ func (n *Nanowarp) bendPhasor(old, ppitch, new *Phasor, onsets []Onset) {
 	})
 }
 
-type phasorStream struct {
-	ch  chan Phasorpoint
-	end Phasorpoint
+func (n *Nanowarp) bendPhasorStream(old, ppitch *Phasor, new chan Phasorpoint, onsets chan Onset) {
+	tsa := n.warper.hop * n.opts.TransientLength
+	a := <-onsets
+	for b := range onsets {
+		{
+			j := old.SampleI(b.I)
+			sa := old.Dx(j)
+			tsa := float64(tsa)
+			if sa < 1 {
+				hop := float64(n.warper.hop)
+				x, _ := math.Modf(tsa * sa / hop)
+				tsa = max(x, 1) * hop
+			}
+			if b.I-a.I < tsa/sa {
+				// Leave only louder one
+				if b.Power > a.Power {
+					a = b
+				}
+			}
+		}
+
+		// TODO: Support non-monotonic phasors.
+		//	 Bend onset phasor with initial phasor.
+		i := a.I
+		r := float64(tsa / 2)
+
+		// Apply pitch phasor through speed phasor so result
+		// is stretched with consideration of pitch.
+		// It will be counteracted in resampler after the warp.
+		oj := old.SampleI(i)
+		j := ppitch.SampleJ(oj)
+		dx := old.Dy(oj) * ppitch.Dy(j)
+
+		if dx < 1 {
+			hop := float64(n.warper.hop)
+			x, _ := math.Modf(r * dx / hop)
+			r = max(x, 1) * hop
+		}
+
+		new <- Phasorpoint{I: i - r, J: j - r, reset: true}
+		new <- Phasorpoint{I: i + r, J: j + r}
+	}
+	new <- Phasorpoint{I: a.I + float64(tsa/2), J: ppitch.elems[len(ppitch.elems)-1].I}
 }
