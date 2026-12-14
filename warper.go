@@ -50,13 +50,16 @@ type warper struct {
 type wbufs struct {
 	S, Mid, Fmid         []float64      // Scratch buffers
 	F, M, P              []float64      `size:"nbins"` // Magnitudes: future, current and previous
+	Fa, Ma               []float64      `size:"nbins"` // Compensated magnitudes for arrows
+	Lgd                  []float64      `size:"nbins"` // Cached LGD
 	Ph                   []float64      `size:"nbins"` // Current phase
 	Past                 []float64      // Phase accumulator
 	Fadv, Tadv           []float64      // Partial derivatives of phase
 	W, Wr, Wd, Wt        []float64      // Window functions: analysis, synthesis (dual), derivative of W, time-weighted W
 	X, Fx, Y, Xd, Xt, Pp []complex128   // Complex spectra
+	Fd, Ft               []complex128   // Future reassignment
 	C, Co                [][]complex128 // Channel differences, original channels
-	Mp, Ml               []float64      `size:"nbins"` // [warper.compensate] factor cache
+	Mp, Fl               []float64      `size:"nbins"` // [warper.compensate] factor cache
 }
 
 func warperNew(nbuf, osamp, nch int, nanowarp *Nanowarp) (n *warper) {
@@ -205,6 +208,9 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, stretch float64, reset,
 		}
 		enfft(a.X, a.W, a.Mid)
 		cmplxs.Abs(a.M, a.X)
+		copy(a.Ma, a.M)
+		enfft(a.Xd, a.Wd, a.Mid)
+		enfft(a.Xt, a.Wt, a.Mid)
 	} else {
 		for ch := range ingrain {
 			enfft(a.C[ch], a.W, ingrain[ch])
@@ -213,6 +219,9 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, stretch float64, reset,
 		copy(a.Mid, a.Fmid)
 		copy(a.X, a.Fx)
 		copy(a.M, a.F)
+		copy(a.Ma, a.Fa)
+		copy(a.Xd, a.Fd)
+		copy(a.Xt, a.Ft)
 	}
 
 	clear(a.Fmid)
@@ -221,6 +230,10 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, stretch float64, reset,
 	}
 	enfft(a.Fx, a.W, a.Fmid)
 	cmplxs.Abs(a.F, a.Fx)
+	copy(a.Fa, a.F)
+	// Calculate modified window spectra.
+	enfft(a.Fd, a.Wd, a.Fmid)
+	enfft(a.Ft, a.Wt, a.Fmid)
 
 	// Encode stereo phase differences and stretch mid only, keep original magnitudes.
 	// NB: Phase difference in polar coordinates is complex division in cartesian.
@@ -236,10 +249,6 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, stretch float64, reset,
 		}
 	}
 
-	// Calculate modified window spectra.
-	enfft(a.Xd, a.Wd, a.Mid)
-	enfft(a.Xt, a.Wt, a.Mid)
-
 	if n.root.opts.TriplicationFix > 0 {
 		for w := range a.X {
 			// Limit the horizontal bin displacement by reshaping the phase gradient norm.
@@ -248,10 +257,10 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, stretch float64, reset,
 			// Shaping F doesn't matter much, since vertical arrows will remain mostly the same, but
 			// we will need reading Xt and Xd with lookahead, and we also will need another buffer
 			// for original F because it will become M for stereo.
-			if a.M[w] > 0 {
-				disp := abs((grainwrap(n.nbuf, real(a.Xt[w]/a.X[w])) / float64(n.nbuf/2)))
-				a.Ml[w] = math.Sqrt((1 - min(1, disp*stretch)) / (1 - disp))
-				a.M[w] *= a.Ml[w]
+			if a.F[w] > 0 {
+				disp := abs((grainwrap(n.nbuf, real(a.Ft[w]/a.Fx[w])) / float64(n.nbuf/2)))
+				a.Fl[w] = math.Sqrt((1 - min(1, disp*stretch)) / (1 - disp))
+				a.Fa[w] *= a.Fl[w]
 			}
 		}
 	}
@@ -260,11 +269,11 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, stretch float64, reset,
 	var arrows [][2]int
 	switch n.root.opts.Quality {
 	case -1:
-		arrows = n.bruteforcearrows(a.M, a.F, n.arrows, n.ridges)
+		arrows = n.bruteforcearrows(a.Ma, a.Fa, n.arrows, n.ridges)
 	default:
 		// Once there was a switch to bruteforcearrows based on kurtosis.
 		// See commit f65b5b7f45eb58cdb8d4618b6ba97026d0ee3876 and before.
-		arrows = n.pghiarrows(a.M, a.F, n.arrows, n.ridges)
+		arrows = n.pghiarrows(a.Ma, a.Fa, n.arrows, n.ridges)
 	}
 
 	trace := n.trackridges(n.ftrace, n.trace, n.ridges, hp.HighRidgeHeight, hp.InfluenceRadius)
@@ -310,7 +319,7 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, stretch float64, reset,
 		}
 		// Receive normals from the current phase and apply energy compensation,
 		// if not resetting.
-		a.Y[w] = cmplx.Rect(a.Mp[w]*a.Ml[w], a.Ph[w])
+		a.Y[w] = cmplx.Rect(a.Mp[w]*a.Fl[w], a.Ph[w])
 	}
 	copy(a.P, a.M)
 	copy(a.Past, a.Ph)
