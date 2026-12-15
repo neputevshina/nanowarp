@@ -334,6 +334,13 @@ func smoothstep(a, b, x float64) float64 {
 	return x * x * (3.0 - 2.0*x)
 }
 
+func ismoothstep(a, b, x int) float64 {
+	{
+		x := unmix(float64(a), float64(b), float64(x))
+		return x * x * (3.0 - 2.0*x)
+	}
+}
+
 func grainwrap(nfft int, x float64) float64 {
 	nf := float64(nfft)
 	r := math.Mod(x+nf/2, nf)
@@ -341,4 +348,12 @@ func grainwrap(nfft int, x float64) float64 {
 		r += nf
 	}
 	return r - nf/2
+}
+
+func allocguard[T any](s *[]T, f func()) {
+	c := cap(*s)
+	f()
+	if cap(*s) > c {
+		panic(`allocation`)
+	}
 }
