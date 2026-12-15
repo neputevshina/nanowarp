@@ -35,6 +35,9 @@ var foutput = flag.String("o", "", "Output WAV `path`.")
 var from = flag.Float64("from", 1, "Source `BPM`.")
 var to = flag.Float64("to", 1, "Target `BPM` or stretch factor if -from is not set.")
 var st = flag.Float64("st", 0, `Pitch shift in semitones.`)
+var fst = flag.Float64("fst", 0, `Formant shift in semitones.`)
+var pf = flag.Bool("pf", false, `Preserve formants.`)
+var fspr = flag.Int("fspr", 0, `Formant sparsity.`)
 var onsets = flag.Bool("onsets", false, "Output displaced onsets only.")
 var resets = flag.Int("resets", 0, `Time and phase resets behavior.`)
 var q = flag.Int("q", 0, `Quality.`)
@@ -75,6 +78,15 @@ Basic usage:
 	Target BPM or stretch factor if -from is 1. (default 1)
   -st float
 	Pitch shift in semitones.
+`+ // No, not today
+				// `
+				//   -fst float
+				// 	Formant shift in semitones.
+				//   -pf
+				// 	Preserve formants while changing pitch. (default false)
+				//   -fspr int
+				// 	Sparsity (envelope) of formant shifting. Valid range is from 10 to 500.`+
+				`
   -timemap string
 	Path to timemap file in rubberband program format.
 	Each line is a pair of two integers, separated by space.
@@ -229,6 +241,9 @@ func main() {
 	// Phase ramp generation.
 	var bps []nanowarp.Phasorpoint
 	var pt []nanowarp.Breakpoint
+	var fsh []nanowarp.Breakpoint
+	var fspa []nanowarp.Breakpoint
+
 	var timemapfile *os.File
 	if *timemappath != "" {
 		timemapfile, err = os.Open(*timemappath)
@@ -280,9 +295,16 @@ func main() {
 
 	pt = []nanowarp.Breakpoint{nanowarp.Bp(0, *st), nanowarp.Bp(bps[len(bps)-1].J, 0)}
 	pitch, err := nanowarp.NewEnvelope(pt)
-	if err != nil {
-		panic(err)
+
+	if *pf {
+		fsh = []nanowarp.Breakpoint{nanowarp.Bp(0, -*st+*fst), nanowarp.Bp(bps[len(bps)-1].J, 0)}
+	} else {
+		fsh = []nanowarp.Breakpoint{nanowarp.Bp(0, *fst), nanowarp.Bp(bps[len(bps)-1].J, 0)}
 	}
+	formants, err := nanowarp.NewEnvelope(fsh)
+
+	fspa = []nanowarp.Breakpoint{nanowarp.Bp(0, float64(*fspr)), nanowarp.Bp(bps[len(bps)-1].J, 0)}
+	sparsity, err := nanowarp.NewEnvelope(fspa)
 
 	var pch chan nanowarp.Progress
 	if *progress {
@@ -320,7 +342,9 @@ func main() {
 
 	tsm := nanowarp.New(props.Samplerate, props.Nch, opts)
 	nvls := nanowarp.Envelopes{
-		Pitch: pitch,
+		Pitch:    pitch,
+		Formant:  formants,
+		Sparsity: sparsity,
 	}
 
 	// Analysis, not warping.

@@ -184,14 +184,17 @@ type Envelopes struct {
 	// Pitch change.
 	Pitch *Envelope
 
-	// Formant shift.
+	// Formant shift in semitones.
+	// At 0 no formant shift occurs.
 	Formant *Envelope
 
-	// Expected approximate fundamental tone of signal in hertz
-	// for formant shifting.
+	// Amount of points simplify magnitude spectrum to for formant shift.
+	// This parameter is called “envelope” in some algorithms.
 	//
-	// Inverse of this parameter is called “envelope” in some algorithms.
-	Fundamental *Envelope
+	// Valid range is integers from 10 to 500.
+	// If outside of this range value is clamped.
+	// If nil default value is assumed to be 24.
+	Sparsity *Envelope
 }
 
 // Process pefrorms the time-scale modification of r and writes the result to w.

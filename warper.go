@@ -100,13 +100,14 @@ func warperNew(nbuf, osamp, nch int, nanowarp *Nanowarp) (n *warper) {
 	n.ridges = make([]uint, n.nbins)
 	n.trace = make([]float64, n.nbins)
 	n.ftrace = make([]float64, n.nbins)
-	n.co = make([]int, 0, 256)
+	n.co = make([]int, 0, 500)
 
 	return
 }
 
 func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstream chan Phasorpoint, endj float64, nvls *Envelopes) error {
 	nch := in.NchRead()
+
 	get := func() [][]float64 { return make2[float64](nch, n.nbuf) }
 	progress := n.root.opts.Progress
 
@@ -114,8 +115,8 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstrea
 	future := get()
 	grain := get()
 
-	fivesec := n.root.fs * 5
-	tsc := 0
+	fivesec := float64(n.root.fs * 5)
+	tsc := 0.
 	if progress != nil {
 		progress <- Progress{
 			Current: 0,
@@ -132,8 +133,9 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstrea
 	scan.Mutate(func(p []Phasorpoint) []Phasorpoint {
 		return append(p, <-scanstream)
 	})
-	for j := -n.nbuf / 2; err == nil; j += n.hop {
-		if float64(j) > scan.elems[len(scan.elems)-1].J {
+	for oj := -n.nbuf / 2; err == nil; oj += n.hop {
+		j := float64(oj)
+		if j > scan.elems[len(scan.elems)-1].J {
 			scan.Mutate(func(p []Phasorpoint) []Phasorpoint {
 				str := <-scanstream
 				if str == (Phasorpoint{}) {
@@ -143,8 +145,8 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstrea
 				return append(p, str)
 			})
 		}
-		i := int(scan.SampleJ(float64(j)))
-		ni := int(scan.SampleJ(float64(j + n.hop)))
+		i := int(scan.SampleJ(j))
+		ni := int(scan.SampleJ(j + float64(n.hop)))
 		c := 1 / scan.Dy(float64(j)) // Stretch, inverse of scan speed, which Dy is.
 		// cn := 1 / speed.Dy(float64(j)) // Nominal speed of non-bent phasor.
 
@@ -178,8 +180,16 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstrea
 		}
 
 		resets := n.root.opts.Resets
-		reset := resets >= -1 && scan.reverseReset(float64(j))
-		normal, diff, _ := n.advance(lead, future, c, reset, resets == -1, init, 0, 0)
+		reset := resets >= -1 && scan.reverseReset(j)
+		fsh := 0.
+		esz := 24.
+		if nvls.Formant != nil {
+			fsh = twelveedo(nvls.Formant.Sample(j))
+		}
+		if nvls.Sparsity != nil {
+			esz = clamp(10, 500, nvls.Sparsity.Sample(j))
+		}
+		normal, diff, _ := n.advance(lead, future, c, reset, resets == -1, init, fsh, int(esz))
 		n.synthesize(grain, normal, diff)
 
 		if n.root.opts.Onsets && c != 1 {
@@ -304,14 +314,12 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, stretch float64, reset,
 	default:
 		// Once there was a switch to bruteforcearrows based on kurtosis.
 		// See commit f65b5b7f45eb58cdb8d4618b6ba97026d0ee3876 and before.
-		nn := cap(n.co)
-		if nvn > 0 {
-			nn = nvn
-		}
-		arrows = n.pghiarrows(a.Ma, a.Fa, n.arrows, n.ridges, n.co, nn)
+		arrows = n.pghiarrows(a.Ma, a.Fa, n.arrows, n.ridges, n.co, nvn)
 	}
 
-	// n.fmtshift(a.Ma, a.Fmt, a.S, n.co[:cap(n.co)-3], twelveedo(+12))
+	if formantshift != 0 {
+		n.fmtshift(a.Ma, a.Fmt, a.S, n.co[:cap(n.co)-3], formantshift)
+	}
 
 	trace := n.trackridges(n.ftrace, n.trace, n.ridges, hp.HighRidgeHeight, hp.InfluenceRadius)
 
@@ -487,7 +495,7 @@ func (n *warper) pghiarrows(M, F []float64, arrows [][2]int, ridges []uint, nvlo
 				// }
 				// if cap(nvlo) != len(nvlo) && !s(w-1) && !s(w+1) {
 				allocguard(&nvlo, func() {
-					if len(nvlo) <= nnvl-2 {
+					if len(nvlo) <= nnvl-2 { // Leave 2 points for 0 and nbins-1
 						nvlo = append(nvlo, w)
 					}
 				})
@@ -531,13 +539,11 @@ func (n *warper) fmtshift(M, out, nvl []float64, nvlo []int, sc float64) {
 		var sa [nsinc]float64
 		ow, x := math.Modf(float64(w) / sc)
 		copy(sa[max(nsinc/2-w, 0):], nvl[max(0, int(ow)-nsinc/2):])
-		// Don't care.
 		if int(ow) >= n.nbins {
 			break
 		}
 		out[w] = bitsafe(sincmix(sa, x, sc) / nvl[w])
 	}
-	// waveform.Dump(out)
 	out[0] = 1
 }
 
