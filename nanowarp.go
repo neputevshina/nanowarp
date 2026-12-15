@@ -176,9 +176,21 @@ type Lengther interface {
 	Length() int
 }
 
+// Envelopes are curves, controlling some time-varying parameters of the algorithm.
+//
+// Each envelope can be nil and Nanowarp will skip this part of the process or
+// use default values for them.
 type Envelopes struct {
-	Pitch       *Envelope
-	Formant     *Envelope
+	// Pitch change.
+	Pitch *Envelope
+
+	// Formant shift.
+	Formant *Envelope
+
+	// Expected approximate fundamental tone of signal in hertz
+	// for formant shifting.
+	//
+	// Inverse of this parameter is called “envelope” in some algorithms.
 	Fundamental *Envelope
 }
 
@@ -192,58 +204,63 @@ type Envelopes struct {
 //		nanowarp.Bp(2000, -2),
 //		nanowarp.Bp(3000, 0)}
 func (n *Nanowarp) Process(r dspio.GrainReadSeeker, w dspio.SignalWriter, phasor *Phasor, nvl Envelopes) {
-	_ = n.projectProcess("process", r, w, phasor, nvl.Pitch, false)
+	_ = n.projectProcess("process", r, w, phasor, &nvl, false)
 }
 
 // Project detects transients in a stream and returns a rescaled to the original length stretch coefficient
 // envelope plan.
 func (n *Nanowarp) Project(r dspio.GrainReadSeeker, phasor *Phasor, nvl Envelopes, outputTimescale bool) (coeffs *Envelope) {
-	return n.projectProcess("project", r, nil, phasor, nvl.Pitch, outputTimescale)
+	return n.projectProcess("project", r, nil, phasor, &nvl, outputTimescale)
 }
 
-func (n *Nanowarp) projectProcess(method string, r dspio.GrainReadSeeker, w dspio.SignalWriter, nominal *Phasor, pitch *Envelope, outputTimescale bool) (coeffs *Envelope) {
-	phasor := nominal
-	resamp := n.integratePitch(pitch)
+func (n *Nanowarp) projectProcess(method string, r dspio.GrainReadSeeker, w dspio.SignalWriter,
+	phasor *Phasor, nvls *Envelopes, outputTimescale bool) (coeffs *Envelope) {
+	noresamp := nvls.Pitch == nil
+	var resamp *Phasor
+	if !noresamp {
+		resamp = n.integratePitch(nvls.Pitch)
+	}
 
 	if n.opts.Resets > -2 {
 		po, pi := dspio.GoPipe(2)
 		po1, pi1 := dspio.GoPipe(r.NchRead())
 		wg := sync.WaitGroup{}
-		wg.Add(5)
 		onsc := make(chan Onset)
 		phsc := make(chan Phasorpoint)
-		go func() {
-			defer wg.Done()
+		var ww dspio.SignalWriter = pi1
+		if noresamp {
+			ww = w
+		}
+
+		wg.Go(func() {
 			err := n.detector.noveltyCurveProcess(r, pi)
 			if err != nil {
 				panic(err)
 			}
 			pi.Close()
-		}()
-		go func() {
-			defer wg.Done()
+		})
+		wg.Go(func() {
 			err := n.detector.dilatePeakSelectProcess(po, nil, onsc)
 			if err != nil {
 				panic(err)
 			}
-		}()
-		go func() {
-			defer wg.Done()
-			n.bendPhasorStream(nominal, resamp, phsc, onsc)
-		}()
-		go func() {
-			defer wg.Done()
-			grw := dspio.NewRegularToOfflineGrainWriter(n.warper.nbuf, n.warper.hop, pi1)
-			n.warper.process(r, grw, phsc, resamp.elems[len(resamp.elems)-1].I, nominal)
-			pi1.Close()
-		}()
-		go func() {
-			defer wg.Done()
-			err := ResampleProcess(po1, w, resamp)
-			if err != nil {
-				panic(err)
-			}
-		}()
+		})
+		wg.Go(func() {
+			n.bendPhasorStream(phasor, resamp, phsc, onsc)
+		})
+		wg.Go(func() {
+			grw := dspio.NewRegularToOfflineGrainWriter(n.warper.nbuf, n.warper.hop, ww)
+			n.warper.process(r, grw, phsc, resamp.elems[len(resamp.elems)-1].I, nvls)
+			pi1.Close() // Useless if noresamp, closes ww if not.
+		})
+		if !noresamp {
+			wg.Go(func() {
+				err := ResampleProcess(po1, w, resamp)
+				if err != nil {
+					panic(err)
+				}
+			})
+		}
 		wg.Wait()
 		return
 	}

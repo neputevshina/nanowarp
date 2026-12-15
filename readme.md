@@ -118,9 +118,10 @@ but currently sounds best on audio data with aforementioned parameters.
 - [x] Extract pffft to an independent package.
 - [ ] Remove Cgo dependency. See https://github.com/neputevshina/pffft
 - [ ] AIFF support in dspio/wavio. Difference with WAV is only in byte order and some headers.
-- [ ] Save and reuse lookahead FFT result to conserve resources.
-- [ ] Give PGHI LGD-limited magnitudes if LGD limiter is enabled. Make stretched spectrogram plausible
-      by correctly shaping the $|\nabla\varphi|$ and multiplying it with $|X|$.
+- [x] Save and reuse lookahead FFT result to conserve resources.
+- [x] Give PGHI LGD-limited magnitudes if LGD limiter is enabled. Make stretched spectrogram plausible
+      by correctly shaping the $|\nabla\varphi|$ and multiplying it with $|X|$. 
+      *Technically done but in reality it's almost impossible*.
 - [ ] Calibrate warper's base nfft and partial derivative formulas. Again.
 - [ ] Input NaN detection and removal.
 - [ ] Extract dspio/wavio to an independent package.
@@ -132,28 +133,9 @@ but currently sounds best on audio data with aforementioned parameters.
 -----
 - Idea: harmonic phase locking. Propagate phase vertically from detected ridges by harmonics. Dilated 
   traces (-if) will work perfectly for that.
-- For “Terawarp”:
-  - ~~TODO: Abuse [sliCQ](https://arxiv.org/pdf/1210.0084). Invent PGHI for graphs, as what original 
-    authors propose for that case is just interpolating in per-sample domain.~~
-    Impossible due to overlapping time-frequency grid. 
-  - Abuse cellular automaton view of PGHI.
-  - TODO: Bass with Goertzel at 4000, everything else with BaseNfft = 2000. 
-    Step with hop of smaller nfft at overlap 6, output bass frame for each even smaller frame.
-  - TODO: NSDGT and 95% spectral rolloff: use smaller nfft for signals with higher fundamental.
-    - Cross-breed with centroid to get transient-aware variable nfft.
-    - Cross-breed with double window for cleanest sound.
-  - TODO: zero-padded NSDGT is a very good varispeed resampler.
-- Nanowarp “B” implementation plan:
-  - Split audio by median HPSS. See `hpss` of https://github.com/neputevshina/nanowarp-lab/
-    Use horizontal size of overlap.
-  - Split percussive to clips somehow.
-  - Redistribute that clips on a time-frame grid corresponding to stretch. Generate UV of it.
-  - Resynth the non-clip audio using PVDR. Phase mix reverse tails by propagated ridge between clips. 
-    Extract PVDR harmonic from HPSS percussive by taste. Reset the phase on clips (will have UV' of 1)
 - Currently used onset detector is very good but this thing can always be improved. Please fix guitars.
 - We need a regression testing GitHub CI.
 - Resamplers: https://codeberg.org/BillyDM/awesome-audio-dsp/src/branch/main/content/deip.pdf
-- Formant shifting must be implemented after streaming and pitch shifting.
 - Discrete partial phase derivatives may perform better than reassignment.
 - cmd/nanowarp: FLAC output (https://github.com/mewkiz/flac)
   - Use a clone of FabFilter Pro-L 2 “Modern” mode by [Tokyo Dawn Labs](https://t.me/tokyodawnlabsru/547) for limiting.

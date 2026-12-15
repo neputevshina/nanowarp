@@ -2,7 +2,6 @@ package nanowarp
 
 import (
 	"math"
-	"slices"
 )
 
 func (n *Nanowarp) integratePitch(pitch *Envelope) *Phasor {
@@ -16,63 +15,6 @@ func (n *Nanowarp) integratePitch(pitch *Envelope) *Phasor {
 	}
 	ph, _ := NewPhasor(pps)
 	return ph
-}
-
-func (n *Nanowarp) bendPhasor(old, ppitch, new *Phasor, onsets []Onset) {
-	tsa := n.warper.hop * n.opts.TransientLength
-	for k := 1; k < len(onsets); k++ {
-		{
-			a := onsets[k-1]
-			b := onsets[k]
-			j := old.SampleI(b.I)
-			sa := old.Dx(j)
-			tsa := float64(tsa)
-			if sa < 1 {
-				hop := float64(n.warper.hop)
-				x, _ := math.Modf(tsa * sa / hop)
-				tsa = max(x, 1) * hop
-			}
-			if b.I-a.I < tsa/sa {
-				// Leave only louder one
-				if b.Power > a.Power {
-					onsets[k-1] = b
-				}
-				copy(onsets[k-1:], onsets[k:])
-				onsets = onsets[:len(onsets)-1]
-				k--
-			}
-		}
-
-		// TODO: Support non-monotonic phasors.
-		//	 Bend onset phasor with initial phasor.
-		i := onsets[k-1].I
-		r := float64(tsa / 2)
-
-		// Apply pitch phasor through speed phasor so result
-		// is stretched with consideration of pitch.
-		// It will be counteracted in resampler after the warp.
-		oj := old.SampleI(i)
-		j := ppitch.SampleJ(oj)
-		dx := old.Dy(oj) * ppitch.Dy(j)
-
-		if dx < 1 {
-			hop := float64(n.warper.hop)
-			x, _ := math.Modf(r * dx / hop)
-			r = max(x, 1) * hop
-		}
-		a, b := new.BetweenI(i-r), new.BetweenI(i+r) // SUS
-		new.Mutate(func(f []Phasorpoint) []Phasorpoint {
-			if a != b {
-				f = slices.Delete(f, a, b)
-			}
-			f = slices.Insert(f, a+1, []Phasorpoint{{I: i - r, J: j - r, reset: true}, {I: i + r, J: j + r}}...)
-			return f
-		})
-	}
-	new.Mutate(func(f []Phasorpoint) []Phasorpoint {
-		f[len(f)-1].J = ppitch.elems[len(ppitch.elems)-1].I
-		return f
-	})
 }
 
 func (n *Nanowarp) bendPhasorStream(old, ppitch *Phasor, new chan Phasorpoint, onsets chan Onset) {
@@ -104,9 +46,15 @@ func (n *Nanowarp) bendPhasorStream(old, ppitch *Phasor, new chan Phasorpoint, o
 		// Apply pitch phasor through speed phasor so result
 		// is stretched with consideration of pitch.
 		// It will be counteracted in resampler after the warp.
+		var j, dx float64
 		oj := old.SampleI(i)
-		j := ppitch.SampleJ(oj)
-		dx := old.Dy(oj) * ppitch.Dy(j)
+		if ppitch != nil {
+			j = ppitch.SampleJ(oj)
+			dx = old.Dy(oj) * ppitch.Dy(j)
+		} else {
+			j = oj
+			dx = old.Dy(oj)
+		}
 
 		if dx < 1 {
 			hop := float64(n.warper.hop)

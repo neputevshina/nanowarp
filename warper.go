@@ -102,7 +102,7 @@ func warperNew(nbuf, osamp, nch int, nanowarp *Nanowarp) (n *warper) {
 	return
 }
 
-func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstream chan Phasorpoint, endj float64, speed *Phasor) error {
+func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstream chan Phasorpoint, endj float64, nvls *Envelopes) error {
 	nch := in.NchRead()
 	get := func() [][]float64 { return make2[float64](nch, n.nbuf) }
 	progress := n.root.opts.Progress
@@ -323,8 +323,8 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, stretch float64, reset,
 			a.Tadv[w] = 0
 			continue
 		}
-		a.Fadv[w] = fadv(a.X, a.Xt, stretch, n.osamp, w)
-		a.Tadv[w] = tadv(a.X, a.Xd, float64(n.nfft)/float64(n.hop)/2, w)
+		a.Fadv[w] = bitsafe(fadv(a.X, a.Xt, stretch, n.osamp, w))
+		a.Tadv[w] = bitsafe(tadv(a.X, a.Xd, float64(n.nfft)/float64(n.hop)/2, w))
 	}
 
 	// ...but integrate using previous arrows. (1)
