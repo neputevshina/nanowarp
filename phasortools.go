@@ -1,8 +1,6 @@
 package nanowarp
 
-import (
-	"math"
-)
+import "math"
 
 func (n *Nanowarp) integratePitch(pitch *Envelope) *Phasor {
 	i := 0.
@@ -22,8 +20,8 @@ func (n *Nanowarp) bendPhasorStream(old, ppitch *Phasor, new chan Phasorpoint, o
 	hop := float64(n.warper.hop)
 	q := func(speed float64) float64 {
 		if speed < 1 {
-			x, _ := math.Modf(tsa * speed / hop)
-			return max(x, 1) * hop
+			x := float64(n.opts.TransientLength) * speed
+			return max(math.Trunc(x), 1) * hop
 		}
 		return tsa
 	}
@@ -50,14 +48,13 @@ func (n *Nanowarp) bendPhasorStream(old, ppitch *Phasor, new chan Phasorpoint, o
 		}
 
 		r := q(dx) / 2
-		drop := j-r <= prevjpr
-		prevjpr = j + r
-		if drop {
+		if j-r*2 < prevjpr {
 			// Drop an overlapping transient.
 			// TODO Lookahead because we need to remove loudest of two if it doesn't fit.
 			//	Or bring Hyperparams.ScalePool back and always set it to true for shrinks.
 			continue
 		}
+		prevjpr = j + r*2
 
 		// FIXME Losing phasor's points in between onsets.
 		new <- Phasorpoint{I: i - r, J: j - r, reset: true}
