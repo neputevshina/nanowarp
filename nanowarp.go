@@ -251,17 +251,43 @@ func (n *Nanowarp) projectProcess(method string, r dspio.GrainReadSeeker, w dspi
 		wg.Go(func() {
 			n.bendPhasorStream(phasor, resamp, phsc, onsc)
 		})
-		wg.Go(func() {
-			grw := dspio.NewRegularToOfflineGrainWriter(n.warper.nbuf, n.warper.hop, ww)
-			n.warper.process(r, grw, phsc, resamp.elems[len(resamp.elems)-1].I, nvls)
-			pi1.Close() // Useless if noresamp, closes ww if not.
-		})
-		if !noresamp {
+		switch method {
+		case `process`:
 			wg.Go(func() {
-				err := ResampleProcess(po1, w, resamp)
+				grw := dspio.NewRegularToOfflineGrainWriter(n.warper.nbuf, n.warper.hop, ww)
+				n.warper.process(r, grw, phsc, resamp.elems[len(resamp.elems)-1].I, nvls)
+				pi1.Close() // Useless if noresamp, closes ww if not.
+			})
+			if !noresamp {
+				wg.Go(func() {
+					err := ResampleProcess(po1, w, resamp)
+					if err != nil {
+						panic(err)
+					}
+				})
+			}
+		case `project`:
+			wg.Go(func() {
+				bps := []Breakpoint{}
+				php := []Phasorpoint{}
+				for p := range phsc {
+					php = append(php, p)
+				}
+				ph, err := NewPhasor(php)
 				if err != nil {
 					panic(err)
 				}
+				ph.Mutate(func(p []Phasorpoint) []Phasorpoint {
+					for _, e := range p {
+						if outputTimescale {
+							bps = append(bps, Bp(e.J, ph.Dy(e.J+1)))
+						} else {
+							bps = append(bps, Bp(e.I, ph.Dy(e.J+1)))
+						}
+					}
+					return p
+				})
+				coeffs, _ = NewEnvelope(bps)
 			})
 		}
 		wg.Wait()
@@ -273,21 +299,5 @@ func (n *Nanowarp) projectProcess(method string, r dspio.GrainReadSeeker, w dspi
 	// TODO Remap pitch to phasor if not detecting transients.
 	// 	Just go through each point of phasor and apply resamp to
 	// 	it like in bendPhasor().
-
-	switch method {
-	case "project":
-		bps := []Breakpoint{}
-		phasor.Mutate(func(p []Phasorpoint) []Phasorpoint {
-			for _, e := range p {
-				if outputTimescale {
-					bps = append(bps, Bp(e.J, phasor.Dy(e.J+1)))
-				} else {
-					bps = append(bps, Bp(e.I, phasor.Dy(e.J+1)))
-				}
-			}
-			return p
-		})
-		coeffs, _ = NewEnvelope(bps)
-	}
 	return
 }

@@ -18,30 +18,23 @@ func (n *Nanowarp) integratePitch(pitch *Envelope) *Phasor {
 }
 
 func (n *Nanowarp) bendPhasorStream(old, ppitch *Phasor, new chan Phasorpoint, onsets chan Onset) {
-	tsa := n.warper.hop * n.opts.TransientLength
-	a := <-onsets
-	for b := range onsets {
-		{
-			j := old.SampleI(b.I)
-			sa := old.Dx(j)
-			tsa := float64(tsa)
-			if sa < 1 {
-				hop := float64(n.warper.hop)
-				x, _ := math.Modf(tsa * sa / hop)
-				tsa = max(x, 1) * hop
-			}
-			if b.I-a.I < tsa/sa {
-				// Leave only louder one
-				if a.Power > b.Power {
-					b = a
-				}
-			}
+	tsa := float64(n.warper.hop * n.opts.TransientLength)
+	hop := float64(n.warper.hop)
+	q := func(speed float64) float64 {
+		if speed < 1 {
+			x, _ := math.Modf(tsa * speed / hop)
+			return max(x, 1) * hop
 		}
+		return tsa
+	}
 
+	var a Onset
+	prevjpr := 0.
+	for b := range onsets {
+		a = b
 		// TODO: Support non-monotonic phasors.
 		//	 Bend onset phasor with initial phasor.
 		i := b.I
-		r := float64(tsa / 2)
 
 		// Apply pitch phasor through speed phasor so result
 		// is stretched with consideration of pitch.
@@ -56,17 +49,20 @@ func (n *Nanowarp) bendPhasorStream(old, ppitch *Phasor, new chan Phasorpoint, o
 			dx = old.Dy(oj)
 		}
 
-		if dx < 1 {
-			hop := float64(n.warper.hop)
-			x, _ := math.Modf(r * dx / hop)
-			r = max(x, 1) * hop
+		r := q(dx) / 2
+		drop := j-r <= prevjpr
+		prevjpr = j + r
+		if drop {
+			// Drop an overlapping transient.
+			// TODO Lookahead because we need to remove loudest of two if it doesn't fit.
+			//	Or bring Hyperparams.ScalePool back and always set it to true for shrinks.
+			continue
 		}
 
 		// FIXME Losing phasor's points in between onsets.
 		new <- Phasorpoint{I: i - r, J: j - r, reset: true}
 		new <- Phasorpoint{I: i + r, J: j + r}
-		a = b
 	}
-	new <- Phasorpoint{I: a.I + float64(tsa/2), J: ppitch.elems[len(ppitch.elems)-1].I}
+	new <- Phasorpoint{I: a.I + tsa/2, J: ppitch.elems[len(ppitch.elems)-1].I}
 	close(new)
 }
