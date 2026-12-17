@@ -60,7 +60,7 @@ type wbufs struct {
 	X, Fx, Y, Xd, Xt, Pp []complex128   // Complex spectra
 	Fd, Ft               []complex128   // Future reassignment
 	C, Co                [][]complex128 // Channel differences, original channels
-	Mp, Fl               []float64      `size:"nbins"` // [warper.compensate] factor cache
+	Mp, Fl, Xl           []float64      `size:"nbins"` // [warper.compensate] factor cache
 	Fmt                  []float64      `size:"nbins"` // Formant EQ
 }
 
@@ -253,6 +253,7 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, stretch float64, reset,
 		copy(a.Ma, a.Fa)
 		copy(a.Xd, a.Fd)
 		copy(a.Xt, a.Ft)
+		copy(a.Xl, a.Fl)
 	}
 
 	clear(a.Fmid)
@@ -364,7 +365,7 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, stretch float64, reset,
 		}
 		// Receive normals from the current phase and apply energy compensation,
 		// LGD reshape and formant shift if not resetting.
-		a.Y[w] = cmplx.Rect(a.Mp[w]*a.Fl[w]*a.Fmt[w], a.Ph[w])
+		a.Y[w] = cmplx.Rect(a.Mp[w]*a.Xl[w]*a.Fmt[w], a.Ph[w])
 	}
 	copy(a.P, a.M)
 	copy(a.Past, a.Ph)
