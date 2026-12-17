@@ -133,6 +133,7 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstrea
 	scan.Mutate(func(p []Phasorpoint) []Phasorpoint {
 		return append(p, <-scanstream)
 	})
+	hop := float64(n.hop)
 	for oj := -n.nbuf / 2; err == nil; oj += n.hop {
 		j := float64(oj)
 		if j > scan.elems[len(scan.elems)-1].J {
@@ -146,8 +147,9 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstrea
 			})
 		}
 		i := int(scan.SampleJ(j))
-		ni := int(scan.SampleJ(j + float64(n.hop)))
-		c := 1 / scan.Dy(float64(j)) // Stretch, inverse of scan speed, which Dy is.
+		ni := int(scan.SampleJ(j + hop))
+		s := 1 / scan.Dy(j)      // Stretch, inverse of scan speed, which Dy is.
+		sf := 1 / scan.Dy(j+hop) // Stretch, inverse of scan speed, which Dy is.
 		// cn := 1 / speed.Dy(float64(j)) // Nominal speed of non-bent phasor.
 
 		if progress != nil && j/fivesec > tsc {
@@ -189,10 +191,10 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstrea
 		if nvls.Sparsity != nil {
 			esz = clamp(10, 500, nvls.Sparsity.Sample(j))
 		}
-		normal, diff, _ := n.advance(lead, future, c, reset, resets == -1, init, fsh, int(esz))
+		normal, diff, _ := n.advance(lead, future, s, sf, reset, resets == -1, init, fsh, int(esz))
 		n.synthesize(grain, normal, diff)
 
-		if n.root.opts.Onsets && c != 1 {
+		if n.root.opts.Onsets && s != 1 {
 			for ch := range nch {
 				clear(grain[ch])
 			}
@@ -219,7 +221,7 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstrea
 }
 
 // advance constructs the next frame of the output.
-func (n *warper) advance(ingrain, nextgrain [][]float64, stretch float64, reset, smoothreset, init bool, formantshift float64, nvn int) (normal []complex128, diff [][]complex128, mag []float64) {
+func (n *warper) advance(ingrain, nextgrain [][]float64, s, sf float64, reset, smoothreset, init bool, formantshift float64, nvn int) (normal []complex128, diff [][]complex128, mag []float64) {
 	a := &n.a
 	hp := n.root.opts.Hyperparams
 	nch := len(ingrain)
@@ -294,10 +296,10 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, stretch float64, reset,
 						// Best sweep response in mid to high frequencies.
 						// Best meaning most similar to the ground truth sweep
 						// of the same speed.
-						a.Fl[w] = math.Sqrt((1 - min(1, disp*stretch)) / (1 - disp))
+						a.Fl[w] = math.Sqrt((1 - min(1, disp*sf)) / (1 - disp))
 					} else {
 						// Best in 10kHz+. Should be the ideal, but isn't.
-						a.Fl[w] = (1 - min(1, disp*stretch)) / (1 - disp)
+						a.Fl[w] = (1 - min(1, disp*sf)) / (1 - disp)
 					}
 				}
 				a.Fa[w] *= a.Fl[w]
@@ -337,7 +339,7 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, stretch float64, reset,
 			a.Tadv[w] = 0
 			continue
 		}
-		a.Fadv[w] = bitsafe(fadv(a.X, a.Xt, stretch, n.osamp, w))
+		a.Fadv[w] = bitsafe(fadv(a.X, a.Xt, s, n.osamp, w))
 		a.Tadv[w] = bitsafe(tadv(a.X, a.Xd, float64(n.nfft)/float64(n.hop)/2, w))
 	}
 
@@ -347,15 +349,15 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, stretch float64, reset,
 	copy(n.parrows, arrows)
 
 	// Generate compensation EQ.
-	if stretch != n.prevstretch {
-		n.compensate(a.Mp, stretch, float64(n.root.fs))
+	if s != n.prevstretch {
+		n.compensate(a.Mp, s, float64(n.root.fs))
 	}
-	n.prevstretch = stretch
+	n.prevstretch = s
 
-	c := float64(hp.LongRidgeLength) * max(1, stretch)
+	u := float64(hp.LongRidgeLength) * max(1, s)
 	for w := range a.Y {
 		// Reset if speed is 1, bypass short ridges.
-		if reset && !smoothreset && trace[w] <= c {
+		if reset && !smoothreset && trace[w] <= u {
 			a.Ph[w] = cmplx.Phase(a.X[w])
 			a.Y[w] = 1
 			for ch := range nch {
