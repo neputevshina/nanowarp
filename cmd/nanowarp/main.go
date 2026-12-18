@@ -53,6 +53,7 @@ var tl = flag.Int("tl", 6, "Transient length in frames.")
 var th = flag.Int("th", 5, `PGHI transient ridge height.`)
 var project = flag.String("project", "", `Output tab-separated envelope of stretch coefficients for the input audio to stdout.`)
 var memprofile = flag.String("memprofile", "", "write memory profile to `file`")
+var version = flag.Bool("version", false, "print nanowarp version")
 
 var versionString string
 
@@ -60,7 +61,6 @@ func init() {
 	buildinfo, _ := debug.ReadBuildInfo()
 	versionString = fmt.Sprint(`nanowarp `, buildinfo.Main.Version, ` (`, runtime.Version(), `)`)
 	flag.Usage = func() {
-
 		fmt.Fprint(flag.CommandLine.Output(),
 			versionString, `
 Audio time stretching algorithm
@@ -73,9 +73,9 @@ Basic usage:
   -o path
 	Output WAV path. If empty will be generated from input path.
   -from BPM
-	Source BPM. (default 1)
+	Stretch factor denominator (scan speed numerator) or source BPM. (default 1)
   -to BPM
-	Target BPM or stretch factor if -from is 1. (default 1)
+	Stretch factor numerator (scan speed denominator) or target BPM. (default 1)
   -st float
 	Pitch shift in semitones.
   -fst float
@@ -158,7 +158,10 @@ Quality and behavior:
 	Default is 5.
 
 Utility:
-  -p    Display progress bar. (default true)
+  -p
+  	Display progress bar. (default true)
+  -version
+  	Print version of nanowarp.
 
 Debug:
   -cpuprofile file
@@ -181,6 +184,11 @@ Debug:
 }
 
 func main() {
+	if *version {
+		fmt.Fprintln(os.Stderr, versionString)
+		return
+	}
+
 	var err error
 	if *cpuprofile != "" {
 		fmt.Fprintln(os.Stderr, `profiling cpu`)
