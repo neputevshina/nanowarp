@@ -189,9 +189,10 @@ type Envelopes struct {
 	Formant *Envelope
 
 	// Amount of points simplify magnitude spectrum to for formant shift.
-	// This parameter is called “envelope” in some algorithms.
+	// This parameter is inverse of one called “envelope” in some algorithms and
+	// similar to one called “fundamental”.
 	//
-	// Valid range is integers from 10 to 500.
+	// Valid range is integers from 1 to 100.
 	// If outside of this range value is clamped.
 	// If nil default value is assumed to be 24.
 	Sparsity *Envelope

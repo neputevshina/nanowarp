@@ -78,15 +78,12 @@ Basic usage:
 	Target BPM or stretch factor if -from is 1. (default 1)
   -st float
 	Pitch shift in semitones.
-`+ // No, not today
-				// `
-				//   -fst float
-				// 	Formant shift in semitones.
-				//   -pf
-				// 	Preserve formants while changing pitch. (default false)
-				//   -fspr int
-				// 	Sparsity (envelope) of formant shifting. Valid range is from 10 to 500.`+
-				`
+  -fst float
+	Formant shift in semitones.
+  -pf
+	Preserve formants while changing pitch. (default false)
+  -fspr int
+	Sparsity (inverse of envelope) of formant shifting. Valid range is from 1 to 100.
   -timemap string
 	Path to timemap file in rubberband program format.
 	Each line is a pair of two integers, separated by space.

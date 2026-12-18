@@ -150,7 +150,7 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstrea
 		ni := int(scan.SampleJ(j + hop))
 		s := 1 / scan.Dy(j)      // Stretch, inverse of scan speed, which Dy is.
 		ns := 1 / scan.Dy(j+hop) // Stretch for next grain.
-		ej := resamp.SampleI(j)  // Uncorrected by resampling j for envelopes.
+		ej := resamp.SampleI(j)  // j for envelopes, corrected for resampling.
 
 		if progress != nil && j/fivesec > tsc {
 			progress <- Progress{
@@ -189,7 +189,7 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstrea
 			fsh = twelveedo(nvls.Formant.Sample(ej))
 		}
 		if nvls.Sparsity != nil {
-			esz = clamp(1, 500, nvls.Sparsity.Sample(ej))
+			esz = clamp(1, 100, nvls.Sparsity.Sample(ej))
 		}
 		normal, diff, mags := n.advance(lead, future, s, ns, reset, resets == -1, init)
 		n.fmtshift(mags, normal, fsh, int(esz))
