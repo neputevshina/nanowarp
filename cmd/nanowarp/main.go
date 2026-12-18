@@ -83,7 +83,7 @@ Basic usage:
   -pf
 	Preserve formants while changing pitch. (default false)
   -fspr int
-	Sparsity (inverse of envelope) of formant shifting. Valid range is from 1 to 100.
+	Sparsity (inverse of envelope) of formant shifting. Valid range is from 3 to 50.
   -timemap string
 	Path to timemap file in rubberband program format.
 	Each line is a pair of two integers, separated by space.

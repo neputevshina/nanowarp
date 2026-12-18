@@ -116,7 +116,7 @@ func (n *detector) dilatePeakSelectProcess(ar dspio.SignalReader, aw dspio.Signa
 	if gr, ok := ar.(*dspio.GrainReader); ok && gr.Hop != gr.N() {
 		panic(`onsetFunctionWriter: non-overlapping reader required`)
 	}
-	step := even(int(float64(n.m.maxN)))
+	step := int(float64(n.m.maxN)) | 1 + 1
 	hop := step / 2
 	gr := dspio.NewOfflineGrainReader(step, hop, ar)
 	var gw *dspio.GrainWriter

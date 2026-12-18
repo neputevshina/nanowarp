@@ -115,8 +115,6 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstrea
 	future := get()
 	grain := get()
 
-	fivesec := float64(n.root.fs * 5)
-	tsc := 0.
 	if progress != nil {
 		progress <- Progress{
 			Current: 0,
@@ -152,15 +150,16 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstrea
 		ns := 1 / scan.Dy(j+hop) // Stretch for next grain.
 		ej := resamp.SampleI(j)  // j for envelopes, corrected for resampling.
 
-		if progress != nil && j/fivesec > tsc {
+		// Because of new parallel architecture, it's actually faster
+		// to not limit sending to this channel by a period.
+		//
+		// With limiting we get 1:58, without it we get 1:38.
+		if progress != nil {
 			progress <- Progress{
-				Current:      float64(j),
-				End:          endj,
-				Process:      `Warping`,
-				HarshFrames:  n.stats.HarshFrames,
-				SmoothFrames: n.stats.SmoothFrames,
+				Current: float64(j),
+				End:     endj,
+				Process: `Warping`,
 			}
-			tsc = j / fivesec
 		}
 
 		n.root.seekmux.Lock()
@@ -184,15 +183,18 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstrea
 		resets := n.root.opts.Resets
 		reset := resets >= -1 && scan.reverseReset(j)
 		fsh := 0.
-		esz := 24.
+		esz := 12
 		if nvls.Formant != nil {
 			fsh = twelveedo(nvls.Formant.Sample(ej))
 		}
 		if nvls.Sparsity != nil {
-			esz = clamp(2, 100, nvls.Sparsity.Sample(ej))
+			// The user-facing scale is a lie, fmtshift can only work with odd-sized filters.
+			// This choice was made to protect user from thinking about
+			// quantization of this parameter.
+			esz = clamp(3, 50, int(nvls.Sparsity.Sample(ej)))*2 | 1
 		}
 		normal, diff, mags := n.advance(lead, future, s, ns, reset, resets == -1, init)
-		n.fmtshift(mags, normal, fsh, int(esz))
+		n.fmtshift(mags, normal, fsh, esz)
 		n.synthesize(grain, normal, diff)
 
 		if n.root.opts.Onsets && s != 1 {
@@ -208,11 +210,9 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstrea
 		if srr == io.EOF { // Final frame
 			if progress != nil {
 				progress <- Progress{
-					Current:      endj,
-					End:          endj,
-					Process:      `Warping`,
-					HarshFrames:  n.stats.HarshFrames,
-					SmoothFrames: n.stats.SmoothFrames}
+					Current: endj,
+					End:     endj,
+					Process: `Warping`}
 			}
 			break
 		}
@@ -522,7 +522,7 @@ func (n *warper) fmtshift(M []float64, normal []complex128, fsh float64, width i
 	nbins := n.nbins
 	const N1 = 10
 
-	width = even(width) | 1
+	width |= 1 // Even-sized filter will drift peaks.
 
 	clear(a.S)
 	s := a.S[:nbins]
@@ -560,10 +560,8 @@ func (n *warper) fmtshift(M []float64, normal []complex128, fsh float64, width i
 			break
 		}
 		normal[w] *= complex(bitsafe(bsplinemix(sa, x)/s[w]), 0)
-
 	}
 	fill(normal[on:], 0)
-	fill(M[on:], 0)
 }
 
 // bruteforcearrows calculates integration directions from local magnitude maxima.

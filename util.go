@@ -226,10 +226,6 @@ func scale[T constraints.Float | constraints.Complex](dst []T, s T) {
 	}
 }
 
-func even(x int) int {
-	return x + x%2
-}
-
 func softmax(a []float64) {
 	expsum := 0.
 	for _, v := range a {
