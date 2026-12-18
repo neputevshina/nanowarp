@@ -97,6 +97,11 @@ the pitch envelope, which is then compensated in the resampler. The resampler is
 streaming resampler and has <-120dB of aliasing under 10 kHz and mirrors the region above that threshold. 
 Occasional ≈-70dB artifacts due to phasor rounding errors are present.
 
+Envelope estimation for formant shifting is done using a variant of SuperVP's true envelope algorithm[5], 
+but instead of cepstrum, a simple box blur is used. Due to repeated application for maximizing, 
+blur effectively converges to an approximation of gaussian. 
+Scaling of the envelope is performed using the same aforementioned sinc resampler.
+
 The algorithm does not depend on input signal level (there are no absolute thresholds) 
 and does not use any type of psychoacoustics methods (e.g. masking) except onset detection.
 
@@ -182,6 +187,7 @@ See also https://github.com/ltfat/pvdoneright and https://github.com/y-fujii/min
 2. [Flandrin, P. et al. (2002). Time-frequency reassignment: from principles to algorithms.](https://hal.science/hal-00414583/document)
 3. [Böck, S., & Widmer, G. (2013, September). Maximum filter vibrato suppression for onset detection. In Proc. of the 16th Int. Conf. on Digital Audio Effects (DAFx). Maynooth, Ireland (Sept 2013) (Vol. 7, p. 4). Citeseer.](https://www.cp.jku.at/research/papers/Boeck_Widmer_DAFx_2013.pdf)
 4. [Altoè, A. (2012). A transient-preserving audio time-stretching algorithm and a real-time realization for a commercial music product.](https://thesis.unipd.it/bitstream/20.500.12608/16470/1/tesi.pdf)
+5. [Röbel, A., & Rodet, X. (2005). Efficient spectral envelope estimation and its application to pitch shifting and envelope preservation.](https://hal.science/hal-01161334/document)
 
 ## Future: Use in C/C++ through Cgo
 

@@ -26,6 +26,7 @@ func (f *boxfilt) Resize(n int) {
 func (f *boxfilt) Reset() {
 	f.j = 0
 	clear(f.ring)
+	f.avg = 0
 }
 
 func (f *boxfilt) Insert(v float64) {

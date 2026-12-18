@@ -519,38 +519,44 @@ func (n *warper) fmtshift(M []float64, normal []complex128, fsh float64, width i
 	}
 	a := n.a
 	b := n.fmtbox
-	const N = 1
+	const (
+		N1 = 10
+		N2 = 1
+	)
 
 	clear(a.S)
-	sub := a.S[n.nbins/2 : n.nbins/2*3+1]
+	s := a.S[n.nbins/2 : n.nbins/2*3+1]
 	b.Resize(width)
-	for range N {
-		b.Reset()
+	for range N1 {
 		for w := range M {
-			sub[w] = max(sub[w], M[w])
+			s[w] = max(s[w], M[w])
 		}
-		// Center the b.
-		half := width / 2
-		for w := range half {
-			b.Insert(M[half-1-w])
-		}
-		for w := range M[half:] {
-			sub[w] = b.Filt(M[w+half])
+		// Apply box blur many times (if needed) to approach gaussian.
+		for range N2 {
+			b.Reset()
+			// Center the b.
+			half := width / 2
+			for w := range half {
+				b.Insert(s[half-1-w])
+			}
+			for w := range s[half:] {
+				s[w] = b.Filt(s[w+half])
+			}
 		}
 	}
 	// oscope.Enable = true
-	// oscope.Oscope(slices.Clone(sub[:n.nbins]), oscope.Name(`env`))
+	// oscope.Oscope(slices.Clone(s[:n.nbins]), oscope.Name(`env`))
 
 	// Resample the envelope and scale by it (formant shift).
 	on := int(float64(n.nbins) * fsh)
 	for w := 1; w < min(on, n.nbins); w++ {
 		var sa [nsinc]float64
 		ow, x := math.Modf(float64(w) / fsh)
-		copy(sa[max(nsinc/2-w, 0):], sub[max(0, int(ow)-nsinc/2):])
+		copy(sa[max(nsinc/2-w, 0):], s[max(0, int(ow)-nsinc/2):])
 		if int(ow) >= n.nbins {
 			break
 		}
-		normal[w] *= complex(bitsafe(sincmix(sa, x, fsh)/sub[w]), 0)
+		normal[w] *= complex(bitsafe(sincmix(sa, x, fsh)/s[w]), 0)
 	}
 }
 
