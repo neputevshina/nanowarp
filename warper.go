@@ -519,29 +519,25 @@ func (n *warper) fmtshift(M []float64, normal []complex128, fsh float64, width i
 	}
 	a := n.a
 	b := n.fmtbox
-	const (
-		N1 = 10
-		N2 = 1
-	)
+	const N1 = 10
 
 	clear(a.S)
 	s := a.S[n.nbins/2 : n.nbins/2*3+1]
 	b.Resize(width)
+	// While maximizing with original, box blur is applied many times,
+	// effectively approaching gaussian.
 	for range N1 {
+		b.Reset()
 		for w := range M {
 			s[w] = max(s[w], M[w])
 		}
-		// Apply box blur many times (if needed) to approach gaussian.
-		for range N2 {
-			b.Reset()
-			// Center the b.
-			half := width / 2
-			for w := range half {
-				b.Insert(s[half-1-w])
-			}
-			for w := range s[half:] {
-				s[w] = b.Filt(s[w+half])
-			}
+		// Center the b.
+		half := width / 2
+		for w := range half {
+			b.Insert(s[half-1-w])
+		}
+		for w := range s[half:] {
+			s[w] = b.Filt(s[w+half])
 		}
 	}
 	// oscope.Enable = true
@@ -550,14 +546,15 @@ func (n *warper) fmtshift(M []float64, normal []complex128, fsh float64, width i
 	// Resample the envelope and scale by it (formant shift).
 	on := int(float64(n.nbins) * fsh)
 	for w := 1; w < min(on, n.nbins); w++ {
-		var sa [nsinc]float64
+		var sa [6]float64
 		ow, x := math.Modf(float64(w) / fsh)
-		copy(sa[max(nsinc/2-w, 0):], s[max(0, int(ow)-nsinc/2):])
+		copy(sa[max(6/2-w, 0):], s[max(0, int(ow)-6/2):])
 		if int(ow) >= n.nbins {
 			break
 		}
-		normal[w] *= complex(bitsafe(sincmix(sa, x, fsh)/s[w]), 0)
+		normal[w] *= complex(bitsafe(bsplinemix(sa, x)/s[w]), 0)
 	}
+
 }
 
 // bruteforcearrows calculates integration directions from local magnitude maxima.

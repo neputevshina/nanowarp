@@ -97,10 +97,10 @@ the pitch envelope, which is then compensated in the resampler. The resampler is
 streaming resampler and has <-120dB of aliasing under 10 kHz and mirrors the region above that threshold. 
 Occasional ≈-70dB artifacts due to phasor rounding errors are present.
 
-Envelope estimation for formant shifting is done using a variant of SuperVP's true envelope algorithm[5], 
-but instead of cepstrum, a simple box blur is used. Due to repeated application for maximizing, 
+Envelope estimation for formant shifting is done using a simplified SuperVP's true envelope algorithm[5]
+where instead of cepstrum, a simple box blur is used. Due to repeated application for maximizing, 
 blur effectively converges to an approximation of gaussian. 
-Scaling of the envelope is performed using the same aforementioned sinc resampler.
+Resampling of the envelope for warping is performed using the 6-point B-spline interpolator.
 
 The algorithm does not depend on input signal level (there are no absolute thresholds) 
 and does not use any type of psychoacoustics methods (e.g. masking) except onset detection.
