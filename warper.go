@@ -166,7 +166,7 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstrea
 		n.root.seekmux.Lock()
 		// 1-grain lookahead for ridge detector.
 		// TODO If “const ana - var syn” hop size for shrinks scheme will
-		//	be implemented, lookahead might me unnecessary.
+		//	be implemented, lookahead might become unnecessary.
 		if init {
 			srr = in.GrainSeek(nil, int64(i-n.nbuf/2), lead)
 		} else {
@@ -189,7 +189,7 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstrea
 			fsh = twelveedo(nvls.Formant.Sample(ej))
 		}
 		if nvls.Sparsity != nil {
-			esz = clamp(1, 100, nvls.Sparsity.Sample(ej))
+			esz = clamp(2, 100, nvls.Sparsity.Sample(ej))
 		}
 		normal, diff, mags := n.advance(lead, future, s, ns, reset, resets == -1, init)
 		n.fmtshift(mags, normal, fsh, int(esz))
@@ -363,7 +363,7 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, s, sf float64, reset, s
 			continue
 		}
 		// Receive normals from the current phase and apply energy compensation,
-		// LGD reshape and formant shift if not resetting.
+		// LGD reshape if not resetting.
 		a.Y[w] = cmplx.Rect(a.Mp[w]*a.Xl[w], a.Ph[w])
 	}
 	copy(a.P, a.M)
@@ -519,12 +519,15 @@ func (n *warper) fmtshift(M []float64, normal []complex128, fsh float64, width i
 	}
 	a := n.a
 	b := n.fmtbox
+	nbins := n.nbins
 	const N1 = 10
 
+	width = even(width) | 1
+
 	clear(a.S)
-	s := a.S[n.nbins/2 : n.nbins/2*3+1]
+	s := a.S[:nbins]
 	b.Resize(width)
-	// While maximizing with original, box blur is applied many times,
+	// While maximizing with original, box blur is applied multiple times,
 	// effectively approaching gaussian.
 	filt := func() {
 		b.Reset()
@@ -545,17 +548,22 @@ func (n *warper) fmtshift(M []float64, normal []complex128, fsh float64, width i
 	}
 	filt() // Last one so envelope gets less boxy.
 
-	// Resample the envelope and scale by it (formant shift).
-	on := int(float64(n.nbins) * fsh)
-	for w := 1; w < min(on, n.nbins); w++ {
+	// Resample the envelope and scale the normal by difference between
+	// resampled and original envelopes (formant shift).
+	// Same thing as with compensating EQ.
+	on := min(nbins, int(float64(nbins)*fsh))
+	for w := 1; w < on; w++ {
 		var sa [6]float64
 		ow, x := math.Modf(float64(w) / fsh)
 		copy(sa[max(6/2-w, 0):], s[max(0, int(ow)-6/2):])
-		if int(ow) >= n.nbins {
+		if int(ow) >= nbins {
 			break
 		}
 		normal[w] *= complex(bitsafe(bsplinemix(sa, x)/s[w]), 0)
+
 	}
+	fill(normal[on:], 0)
+	fill(M[on:], 0)
 }
 
 // bruteforcearrows calculates integration directions from local magnitude maxima.

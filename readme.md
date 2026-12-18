@@ -135,6 +135,8 @@ but currently sounds best on audio data with aforementioned parameters.
 - [ ] [Use a better H for PGHI.](https://arxiv.org/pdf/2604.25681)
 - [ ] Calibrate LGD and CIF formulas
 - [ ] Is it possible to make -q -1 be identical to PGHI?
+- [ ] Refactor the code to be easier to read: clearly differentiate 
+      between inputs and ouputs in buffer-heavy code.
 -----
 - Idea: harmonic phase locking. Propagate phase vertically from detected ridges by harmonics. Dilated 
   traces (-if) will work perfectly for that.
