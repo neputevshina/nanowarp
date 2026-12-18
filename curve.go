@@ -85,7 +85,7 @@ func (bp Breakpoint) T(t Tween) Breakpoint {
 //
 // A Phasor is indexable by I iff it is monotonic.
 //
-// Currently, Nanowarp does not support variable stretching using non-monotonic curves (can't reverse while stretching).
+// Currently, Nanowarp does not support variable stretching using non-monotonic curves (can't reverse and cut while stretching).
 type Phasor struct {
 	elems      []Phasorpoint
 	ai, aj     int
@@ -107,6 +107,9 @@ func NewPhasor(bps []Phasorpoint) (*Phasor, error) {
 
 // Dx returns the derivative of the curve with respect to input sample scale
 // at the given input sample offset.
+//
+// This function is not guaranteed to return a correct result if the phasor
+// is not monotonic.
 func (c *Phasor) Dx(i float64) (v float64) {
 	if i >= c.end.I {
 		return c.dx(len(c.elems) - 2)
@@ -138,6 +141,7 @@ func (c *Phasor) dx(f int) float64 {
 }
 
 // SampleI returns the output sample index for the given input sample index.
+//
 // This function is not guaranteed to return a correct result if the phasor
 // is not monotonic.
 func (c *Phasor) SampleI(i float64) (j float64) {
