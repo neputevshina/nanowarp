@@ -255,7 +255,7 @@ func (n *Nanowarp) projectProcess(method string, r dspio.GrainReadSeeker, w dspi
 		case `process`:
 			wg.Go(func() {
 				grw := dspio.NewRegularToOfflineGrainWriter(n.warper.nbuf, n.warper.hop, ww)
-				n.warper.process(r, grw, phsc, resamp.elems[len(resamp.elems)-1].I, nvls)
+				n.warper.process(r, grw, phsc, resamp, resamp.elems[len(resamp.elems)-1].I, nvls)
 				pi1.Close() // Useless if noresamp, closes ww if not.
 			})
 			if !noresamp {

@@ -37,7 +37,7 @@ type warper struct {
 	trace   []float64 // Ridge accumulator
 	ftrace  []float64 // Filtered trace
 	ridges  []uint    // Extracted ridges
-	co      []int
+	fmtbox  *boxfilt
 
 	prevstretch float64 // Previous frame stretch, see [wbufs.Mp]
 
@@ -100,12 +100,12 @@ func warperNew(nbuf, osamp, nch int, nanowarp *Nanowarp) (n *warper) {
 	n.ridges = make([]uint, n.nbins)
 	n.trace = make([]float64, n.nbins)
 	n.ftrace = make([]float64, n.nbins)
-	n.co = make([]int, 0, 500)
+	n.fmtbox = boxfiltNew(n.nbins)
 
 	return
 }
 
-func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstream chan Phasorpoint, endj float64, nvls *Envelopes) error {
+func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstream chan Phasorpoint, resamp *Phasor, endj float64, nvls *Envelopes) error {
 	nch := in.NchRead()
 
 	get := func() [][]float64 { return make2[float64](nch, n.nbuf) }
@@ -149,8 +149,8 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstrea
 		i := int(scan.SampleJ(j))
 		ni := int(scan.SampleJ(j + hop))
 		s := 1 / scan.Dy(j)      // Stretch, inverse of scan speed, which Dy is.
-		sf := 1 / scan.Dy(j+hop) // Stretch, inverse of scan speed, which Dy is.
-		// cn := 1 / speed.Dy(float64(j)) // Nominal speed of non-bent phasor.
+		ns := 1 / scan.Dy(j+hop) // Stretch for next grain.
+		ej := resamp.SampleI(j)  // Uncorrected by resampling j for envelopes.
 
 		if progress != nil && j/fivesec > tsc {
 			progress <- Progress{
@@ -186,12 +186,13 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstrea
 		fsh := 0.
 		esz := 24.
 		if nvls.Formant != nil {
-			fsh = twelveedo(nvls.Formant.Sample(j))
+			fsh = twelveedo(nvls.Formant.Sample(ej))
 		}
 		if nvls.Sparsity != nil {
-			esz = clamp(10, 500, nvls.Sparsity.Sample(j))
+			esz = clamp(1, 500, nvls.Sparsity.Sample(ej))
 		}
-		normal, diff, _ := n.advance(lead, future, s, sf, reset, resets == -1, init, fsh, int(esz))
+		normal, diff, mags := n.advance(lead, future, s, ns, reset, resets == -1, init)
+		n.fmtshift(mags, normal, fsh, int(esz))
 		n.synthesize(grain, normal, diff)
 
 		if n.root.opts.Onsets && s != 1 {
@@ -221,7 +222,7 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstrea
 }
 
 // advance constructs the next frame of the output.
-func (n *warper) advance(ingrain, nextgrain [][]float64, s, sf float64, reset, smoothreset, init bool, formantshift float64, nvn int) (normal []complex128, diff [][]complex128, mag []float64) {
+func (n *warper) advance(ingrain, nextgrain [][]float64, s, sf float64, reset, smoothreset, init bool) (normal []complex128, diff [][]complex128, mag []float64) {
 	a := &n.a
 	hp := n.root.opts.Hyperparams
 	nch := len(ingrain)
@@ -317,11 +318,7 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, s, sf float64, reset, s
 	default:
 		// Once there was a switch to bruteforcearrows based on kurtosis.
 		// See commit f65b5b7f45eb58cdb8d4618b6ba97026d0ee3876 and before.
-		arrows = n.pghiarrows(a.Ma, a.Fa, n.arrows, n.ridges, n.co, nvn)
-	}
-
-	if formantshift != 0 {
-		n.fmtshift(a.Ma, a.Fmt, a.S, n.co[:cap(n.co)-3], formantshift)
+		arrows = n.pghiarrows(a.Ma, a.Fa, n.arrows, n.ridges)
 	}
 
 	trace := n.trackridges(n.ftrace, n.trace, n.ridges, hp.HighRidgeHeight, hp.InfluenceRadius)
@@ -367,7 +364,7 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, s, sf float64, reset, s
 		}
 		// Receive normals from the current phase and apply energy compensation,
 		// LGD reshape and formant shift if not resetting.
-		a.Y[w] = cmplx.Rect(a.Mp[w]*a.Xl[w]*a.Fmt[w], a.Ph[w])
+		a.Y[w] = cmplx.Rect(a.Mp[w]*a.Xl[w], a.Ph[w])
 	}
 	copy(a.P, a.M)
 	copy(a.Past, a.Ph)
@@ -463,7 +460,7 @@ func (n *warper) trackridges(out, trace []float64, ridges []uint, HighRidgeHeigh
 //
 // See Průša, Z., & Holighaus, N. (2017). Phase vocoder done right.
 // (https://arxiv.org/pdf/2202.07382)
-func (n *warper) pghiarrows(M, F []float64, arrows [][2]int, ridges []uint, nvlo []int, nnvl int) [][2]int {
+func (n *warper) pghiarrows(M, F []float64, arrows [][2]int, ridges []uint) [][2]int {
 	n.heap = n.heap[:n.nbins]
 	fill(n.arm, true)
 	for w := range M {
@@ -489,19 +486,6 @@ func (n *warper) pghiarrows(M, F []float64, arrows [][2]int, ridges []uint, nvlo
 				narm--
 				heapPush(&n.heap, heaptriple{F[w], w, 0})
 
-				// Detect peaks for envelope, filter out neighbors.
-				// s := func(w int) bool {
-				// 	if w >= 0 && w < n.nbins {
-				// 		return ridges[w]&(right<<3) > 0
-				// 	}
-				// 	return false
-				// }
-				// if cap(nvlo) != len(nvlo) && !s(w-1) && !s(w+1) {
-				allocguard(&nvlo, func() {
-					if len(nvlo) <= nnvl-2 { // Leave 2 points for 0 and nbins-1
-						nvlo = append(nvlo, w)
-					}
-				})
 			}
 		case 0:
 			if w >= 1 && n.arm[w-1] {
@@ -523,31 +507,51 @@ func (n *warper) pghiarrows(M, F []float64, arrows [][2]int, ridges []uint, nvlo
 	return arrows
 }
 
-func (n *warper) fmtshift(M, out, nvl []float64, nvlo []int, sc float64) {
-	// Build envelope from detected peaks.
-	allocguard(&nvlo, func() {
-		nvlo = append(nvlo, 0, n.nbins-1)
-	})
-	slices.Sort(nvlo)
-	for i := range nvlo[1:] {
-		a, b := nvlo[i], nvlo[i+1]
-		for j := range b - a {
-			nvl[a+j] = mix(M[a], M[b], ismoothstep(a, b, a+j))
+func (n *warper) fmtshift(M []float64, normal []complex128, fsh float64, width int) {
+	// This is true envelope algorithm, but with box blur instead of cepstrum.
+	//
+	// Axel Roebel, Xavier Rodet. Efficient Spectral Envelope Estimation and its application to pitch shifting and
+	// envelope preservation. International Conference on Digital Audio Effects, Sep 2005, Madrid, Spain. pp.30-35.
+	//
+	// https://hal.science/hal-01161334/document
+	if fsh == 0 {
+		return
+	}
+	a := n.a
+	b := n.fmtbox
+	const N = 1
+
+	clear(a.S)
+	sub := a.S[n.nbins/2 : n.nbins/2*3+1]
+	b.Resize(width)
+	for range N {
+		b.Reset()
+		for w := range M {
+			sub[w] = max(sub[w], M[w])
+		}
+		// Center the b.
+		half := width / 2
+		for w := range half {
+			b.Insert(M[half-1-w])
+		}
+		for w := range M[half:] {
+			sub[w] = b.Filt(M[w+half])
 		}
 	}
+	// oscope.Enable = true
+	// oscope.Oscope(slices.Clone(sub[:n.nbins]), oscope.Name(`env`))
+
 	// Resample the envelope and scale by it (formant shift).
-	on := int(float64(n.nbins) * sc)
-	clear(out)
-	for w := range min(on, n.nbins) {
+	on := int(float64(n.nbins) * fsh)
+	for w := 1; w < min(on, n.nbins); w++ {
 		var sa [nsinc]float64
-		ow, x := math.Modf(float64(w) / sc)
-		copy(sa[max(nsinc/2-w, 0):], nvl[max(0, int(ow)-nsinc/2):])
+		ow, x := math.Modf(float64(w) / fsh)
+		copy(sa[max(nsinc/2-w, 0):], sub[max(0, int(ow)-nsinc/2):])
 		if int(ow) >= n.nbins {
 			break
 		}
-		out[w] = bitsafe(sincmix(sa, x, sc) / nvl[w])
+		normal[w] *= complex(bitsafe(sincmix(sa, x, fsh)/sub[w]), 0)
 	}
-	out[0] = 1
 }
 
 // bruteforcearrows calculates integration directions from local magnitude maxima.
