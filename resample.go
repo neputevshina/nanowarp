@@ -7,11 +7,11 @@ import (
 	"github.com/neputevshina/nanowarp/dspio"
 )
 
-// ResampleProcess is a 30-point fractional delay sinc filter bank streaming resampler
+// resampleProcess is a 30-point fractional delay sinc filter bank streaming resampler
 // and has <-120dB of aliasing under 10 kHz and mirrors the region above that threshold.
 //
 // Occasional ≈-70dB artifacts due to phasor rounding errors are present.
-func ResampleProcess(rd dspio.SignalReader, wr dspio.SignalWriter, phasor *Phasor) error {
+func resampleProcess(rd dspio.SignalReader, wr dspio.SignalWriter, phasor *Phasor) error {
 	// SLOP: Opus 5.5 helped to fix this into working state.
 	// 	 None of this code is generated.
 	const maxstretch = 32

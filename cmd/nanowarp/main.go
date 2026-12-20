@@ -81,7 +81,7 @@ Basic usage:
   -fst float
 	Formant shift in semitones.
   -pf
-	Preserve formants while changing pitch. (default false)
+	Preserve formants while changing pitch.
   -fspr int
 	Sparsity (inverse of envelope) of formant shifting. Valid range is from 3 to 50.
   -timemap string
@@ -418,16 +418,8 @@ func main() {
 	}
 
 	wsr.Rewind()
-	if *experiment != 0 {
-		fmt.Fprintln(os.Stderr, `you have found a secret experiment! it's a resampler!`)
-		nanowarp.ResampleProcess(wsr, wsw, phasor)
-		go func() {
-			exit <- struct{}{}
-		}()
-	} else {
-		// Warping.
-		tsm.Process(&withlength{wsr}, wsw, phasor, nvls)
-	}
+	// Warping.
+	tsm.Process(&withlength{wsr}, wsw, phasor, nvls)
 
 	err = wsw.Close()
 	if err != nil {

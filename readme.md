@@ -9,6 +9,7 @@ Root package is Nanowarp library, cmd/nanowarp is CLI.
 go get github.com/neputevshina/nanowarp
 ```
 
+
 ## nanowarp CLI: Installation and usage
 
 Please note that `@latest` installs the last tagged version (e.g. v0.5.4), not the latest commit in master.
@@ -60,8 +61,31 @@ nanowarp -help
 ```
 to get the list of available options.
 
-## Implementation
+## Usage suggestions
+- `-ri` and `-poolms` should be used together. If you are using shorter transient detection times,
+  consider shortening tonal trajectory times too, will make interruptions problem better. 
+  If you are going to make transient detection time equal to NFFT (≈75 ms), `-ri=7` gives less interruptions than default 8.
+- `-triplefix` should be used for extreme (>4x) stretch times. Consider disabling onset detection for 
+  such cases (`-resets -2`).
 
+
+## Known issues
+- It really hates detecting transients in guitars. Bass guitars too. Expect smudged attacks sometimes.
+- Interruptions. Most noticeable on speedups of full songs without drums and long vocals, like *Макsим — Отпускаю* to 0.75x.
+  Two possible solutions:
+  - On shrinks make analysis hop size constant and change synthesis hop size. Requires generating dual windows on the fly.
+  - Just increase the overlap on shrinks twice.
+- On default -tl: tempo swinging due to large transient bypass size. Try *monica.com — frog* at the end.
+- On small -tl: microtransient sharpness losses on tonal material. Pure vocals are totally smudged. 
+  Comically bad result on fast-tempo cymbals (e.g. *TOMORA — SOMEWHERE ELSE* ca. 2:50), 
+  which is true for almost all time-stretching algorithms.
+- Very loud or noisy tracks might get mushy. Try using -q -1 if results sounds bad.
+- [Energy losses (on example of log sweep)](https://mega.nz/file/7qAWXILb#QFsFQkHeCRD8osJMlS_QbFvgPVvKC8_Eqz4VPI0lsS0) are compensated by EQing,
+  pure tones will recieve an unwanted gain increase (≈2 dB @ 2x, increases with stretch factor).
+  Speedups are not compensated.
+
+
+## Implementation
 Nanowarp is a “phase vocoder done right”[1] type of algorithm where partial derivatives 
 of phase are obtained through time-frequency reassignment[2]. This way accurate phase-time 
 advance can be obtained using only one windowed grain instead of two for simplicity.
@@ -108,12 +132,14 @@ and does not use any type of psychoacoustics methods (e.g. masking) except onset
 The algorithm is calibrated for 48000 Hz, stereo. It supports any sample rate and number of channels, 
 but currently sounds best on audio data with aforementioned parameters.
 
+
 ## Demos
 **Disclamer: the following collection of files contains results based on copyrighted material, for which I own no rights.
   Short snippets of processed copyrighted material to illustrate the quality of a research algorithm on
   real-world material might be considered fair use.**
 
 [Listen here](https://mega.nz/folder/ayZwxaAA#pcw2-oE-lwXRmPC6g4fg6w).
+
 
 ## Notes and todo
 - [x] Parallel detection and warping.
@@ -154,20 +180,6 @@ but currently sounds best on audio data with aforementioned parameters.
 - cmd/nanowarp: allow external onset detectors. ~~Already possible with right timemap, 
   algorithm does phase reset on any region with Dy = 1.~~ Nowadays it is not true.
 
-## Known issues
-- It really hates detecting transients in guitars. Bass guitars too. Expect smudged attacks sometimes.
-- Interruptions. Most noticeable on speedups of full songs without drums and long vocals, like *Макsим — Отпускаю* to 0.75x.
-  Two possible solutions:
-  - On shrinks make analysis hop size constant and change synthesis hop size. Requires generating dual windows on the fly.
-  - Just increase the overlap on shrinks twice.
-- On default -tl: tempo swinging due to large transient bypass size. Try *monica.com — frog* at the end.
-- On small -tl: microtransient sharpness losses on tonal material. Pure vocals are totally smudged. 
-  Comically bad result on fast-tempo cymbals (e.g. *TOMORA — SOMEWHERE ELSE* ca. 2:50), 
-  which is true for almost all time-stretching algorithms.
-- Very loud or noisy tracks might get mushy. Try using -q -1 if results sounds bad.
-- [Energy losses (on example of log sweep)](https://mega.nz/file/7qAWXILb#QFsFQkHeCRD8osJMlS_QbFvgPVvKC8_Eqz4VPI0lsS0) are compensated by EQing,
-  pure tones will recieve an unwanted gain increase (≈2 dB @ 2x, increases with stretch factor).
-  Speedups are not compensated.
 
 ## AI use disclosure
 - `rankfilt.go` was initially translated from C++ by free ChatGPT.
@@ -178,8 +190,10 @@ Everything else was written without use of AI, if not explicitly stated otherwis
 
 LLM-generated code is marked with `// SLOP` comments.
 
+
 ## Thanks
 [MaxLunar](http://github.com/maxlunar) for sponsoring this project!
+
 
 ## References
 1. [Průša, Z., & Holighaus, N. (2017). Phase vocoder done right.](https://ltfat.org/notes/ltfatnote050.pdf)
@@ -190,6 +204,7 @@ See also https://github.com/ltfat/pvdoneright and https://github.com/y-fujii/min
 3. [Böck, S., & Widmer, G. (2013, September). Maximum filter vibrato suppression for onset detection. In Proc. of the 16th Int. Conf. on Digital Audio Effects (DAFx). Maynooth, Ireland (Sept 2013) (Vol. 7, p. 4). Citeseer.](https://www.cp.jku.at/research/papers/Boeck_Widmer_DAFx_2013.pdf)
 4. [Altoè, A. (2012). A transient-preserving audio time-stretching algorithm and a real-time realization for a commercial music product.](https://thesis.unipd.it/bitstream/20.500.12608/16470/1/tesi.pdf)
 5. [Röbel, A., & Rodet, X. (2005). Efficient spectral envelope estimation and its application to pitch shifting and envelope preservation.](https://hal.science/hal-01161334/document)
+
 
 ## Future: Use in C/C++ through Cgo
 

@@ -261,7 +261,7 @@ func (n *Nanowarp) projectProcess(method string, r dspio.GrainReadSeeker, w dspi
 			})
 			if !noresamp {
 				wg.Go(func() {
-					err := ResampleProcess(po1, w, resamp)
+					err := resampleProcess(po1, w, resamp)
 					if err != nil {
 						panic(err)
 					}
