@@ -62,6 +62,7 @@ nanowarp -help
 to get the list of available options.
 
 ## Usage suggestions
+- Default settings of the algorithm are tuned to give best quality for any material.
 - `-ri` and `-poolms` should be used together. If you are using shorter transient detection times,
   consider shortening tonal trajectory times too, will make interruptions problem better. 
   If you are going to make transient detection time equal to NFFT (≈75 ms), `-ri=7` gives less interruptions than default 8.
