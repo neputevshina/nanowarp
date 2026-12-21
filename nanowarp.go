@@ -57,9 +57,6 @@ type Progress struct {
 	Current float64
 	End     float64
 	Process string
-
-	HarshFrames  int // Number of noisy frames for which -q=-1 was used to date.
-	SmoothFrames int // Number of smoother frames for which -q=+1 was used to date.
 }
 
 // Hyperparams contains low-level configuration of a Nanowarp algorithm instance.
@@ -302,3 +299,27 @@ func (n *Nanowarp) projectProcess(method string, r dspio.GrainReadSeeker, w dspi
 	// 	it like in bendPhasor().
 	return
 }
+
+// bodgeScanner is a two-ended pipe for converting sequentially read
+// buffer to a seeked one.
+type bodgeScanner struct {
+	orig   dspio.SignalReader
+	dp, wp *pipea
+
+	start int64
+
+	bufo  [][]float64
+	knife [][]float64
+
+	cond sync.Cond
+}
+
+type pipea struct {
+	s *bodgeScanner
+}
+
+func (p *pipea) GrainSeek(prr error, offset int64, out [][]float64) error {
+	panic("unimplemented")
+}
+
+func (p *pipea) NchRead() int { return p.s.orig.NchRead() }

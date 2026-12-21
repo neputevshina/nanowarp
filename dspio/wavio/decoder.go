@@ -220,8 +220,6 @@ var _ dspio.GrainSeeker = &Decoder{}
 //
 // If len(buf) is 0, GrainSeek sets the seek position in a file so sample with index 0 of next SignalRead
 // will be at offset.
-//
-// TODO: Internal buffering.
 func (r *Decoder) GrainSeek(prr error, offset int64, buf [][]float64) error {
 	size := len(buf[0])
 	if offset < 0 && -offset > int64(size) {

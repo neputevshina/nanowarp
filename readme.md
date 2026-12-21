@@ -62,7 +62,7 @@ nanowarp -help
 to get the list of available options.
 
 ## Usage suggestions
-- Default settings of the algorithm are tuned to give best quality for any material.
+- Default settings of the algorithm are tuned to give best possible quality for any material.
 - `-ri` and `-poolms` should be used together. If you are using shorter transient detection times,
   consider shortening tonal trajectory times too, will make interruptions problem better. 
   If you are going to make transient detection time equal to NFFT (≈75 ms), `-ri=7` gives less interruptions than default 8.
@@ -71,6 +71,7 @@ to get the list of available options.
 
 
 ## Known issues
+- “Ghosts” of the signal on formant shifting. Obviously something is wrong.
 - It really hates detecting transients in guitars. Bass guitars too. Expect smudged attacks sometimes.
 - Interruptions. Most noticeable on speedups of full songs without drums and long vocals, like *Макsим — Отпускаю* to 0.75x.
   Two possible solutions:
@@ -92,7 +93,8 @@ of phase are obtained through time-frequency reassignment[2]. This way accurate 
 advance can be obtained using only one windowed grain instead of two for simplicity.
 
 Nanowarp consists of three main processes: onset detection, warping and resampling. 
-All three are performed in parallel.
+All three are performed in parallel. 
+Current implementation performs calculations in 64-bit floats and is not vectorized.
 
 A phase ramp based on target coefficients for the entire output signal is generated. 
 Onsets are detected using a variant of Superflux method[3]. If onset is detected, phase ramp 
@@ -132,7 +134,6 @@ and does not use any type of psychoacoustics methods (e.g. masking) except onset
 
 The algorithm is calibrated for 48000 Hz, stereo. It supports any sample rate and number of channels, 
 but currently sounds best on audio data with aforementioned parameters.
-
 
 ## Demos
 **Disclamer: the following collection of files contains results based on copyrighted material, for which I own no rights.

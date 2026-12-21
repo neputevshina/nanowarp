@@ -183,7 +183,7 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstrea
 		resets := n.root.opts.Resets
 		reset := resets >= -1 && scan.reverseReset(j)
 		fsh := 0.
-		esz := 12
+		esz := 10
 		if nvls.Formant != nil {
 			fsh = twelveedo(nvls.Formant.Sample(ej))
 		}
@@ -250,6 +250,7 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, s, sf float64, reset, s
 			enfft(a.C[ch], a.W, ingrain[ch])
 			copy(a.Co[ch], a.C[ch])
 		}
+		// TODO No need to copy, just swap what swaps.
 		copy(a.Mid, a.Fmid)
 		copy(a.X, a.Fx)
 		copy(a.M, a.F)
@@ -257,6 +258,13 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, s, sf float64, reset, s
 		copy(a.Xd, a.Fd)
 		copy(a.Xt, a.Ft)
 		copy(a.Xl, a.Fl)
+		// a.Mid, a.Fmid = a.Fmid, a.Mid
+		// a.X, a.Fx = a.Fx, a.X
+		// a.M, a.F = a.F, a.M
+		// a.Ma, a.Fa = a.Fa, a.Ma
+		// a.Xd, a.Fd = a.Fd, a.Xd
+		// a.Xt, a.Ft = a.Ft, a.Xt
+		// a.Xl, a.Fl = a.Fl, a.Xl
 	}
 
 	clear(a.Fmid)
@@ -288,6 +296,8 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, s, sf float64, reset, s
 		for w := range a.X {
 			// Limit the horizontal bin displacement by reshaping the phase gradient norm.
 			// Should be a more consistent method than simply cutting mags by LGD threshold.
+			//
+			// TODO Deduce correct formulas from log sweeps: olap 6 8x sweep vs. olap 48 1x sweep.
 			if a.F[w] > 0 {
 				disp := abs((grainwrap(n.nbuf, real(a.Ft[w]/a.Fx[w])) / float64(n.nbuf/2)))
 				if disp == 1 {
@@ -362,14 +372,72 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, s, sf float64, reset, s
 			}
 			continue
 		}
-		// Receive normals from the current phase and apply energy compensation,
-		// LGD reshape if not resetting.
+		// Receive normals from the current phase and apply energy
+		// compensation and reshape output mags by LGD if not resetting.
 		a.Y[w] = cmplx.Rect(a.Mp[w]*a.Xl[w], a.Ph[w])
 	}
+	// TODO No need to copy, just swap.
 	copy(a.P, a.M)
 	copy(a.Past, a.Ph)
 
 	return a.Y, a.C, a.M
+}
+
+func (n *warper) fmtshift(M []float64, normal []complex128, fsh float64, width int) {
+	// This is true envelope algorithm, but with box blur instead of cepstrum.
+	//
+	// Axel Roebel, Xavier Rodet. Efficient Spectral Envelope Estimation and its application to pitch shifting and
+	// envelope preservation. International Conference on Digital Audio Effects, Sep 2005, Madrid, Spain. pp.30-35.
+	//
+	// https://hal.science/hal-01161334/document
+	if fsh == 0 {
+		return
+	}
+	a := n.a
+	b := n.fmtbox
+	nbins := n.nbins
+	const N1 = 10
+
+	width |= 1 // Even-sized filter will drift peaks.
+
+	clear(a.S)
+	s := a.S[:nbins]
+	b.Resize(width)
+	// While maximizing with original, box blur is applied multiple times,
+	// effectively approaching gaussian.
+	filt := func() {
+		b.Reset()
+		// Center the b.
+		half := width / 2
+		for w := range half {
+			b.Insert(s[half-1-w])
+		}
+		for w := range s[half:] {
+			s[w] = b.Filt(s[w+half])
+		}
+	}
+	for range N1 {
+		for w := range M {
+			s[w] = max(s[w], M[w])
+		}
+		filt()
+	}
+	filt() // Last one so envelope gets less boxy.
+
+	// Resample the envelope and scale the normal by difference between
+	// resampled and original envelopes (formant shift).
+	// Same thing as with compensating EQ.
+	on := min(nbins, int(float64(nbins)*fsh))
+	for w := 1; w < on; w++ {
+		var sa [6]float64
+		ow, x := math.Modf(float64(w) / fsh)
+		copy(sa[max(6/2-w, 0):], s[max(0, int(ow)-6/2):])
+		if int(ow) >= nbins {
+			break
+		}
+		normal[w] *= complex(bitsafe(bsplinemix(sa, x)/s[w]), 0)
+	}
+	fill(normal[on:], 0)
 }
 
 func (n *warper) synthesize(outgrain [][]float64, normal []complex128, diff [][]complex128) {
@@ -505,63 +573,6 @@ func (n *warper) pghiarrows(M, F []float64, arrows [][2]int, ridges []uint) [][2
 		}
 	}
 	return arrows
-}
-
-func (n *warper) fmtshift(M []float64, normal []complex128, fsh float64, width int) {
-	// This is true envelope algorithm, but with box blur instead of cepstrum.
-	//
-	// Axel Roebel, Xavier Rodet. Efficient Spectral Envelope Estimation and its application to pitch shifting and
-	// envelope preservation. International Conference on Digital Audio Effects, Sep 2005, Madrid, Spain. pp.30-35.
-	//
-	// https://hal.science/hal-01161334/document
-	if fsh == 0 {
-		return
-	}
-	a := n.a
-	b := n.fmtbox
-	nbins := n.nbins
-	const N1 = 10
-
-	width |= 1 // Even-sized filter will drift peaks.
-
-	clear(a.S)
-	s := a.S[:nbins]
-	b.Resize(width)
-	// While maximizing with original, box blur is applied multiple times,
-	// effectively approaching gaussian.
-	filt := func() {
-		b.Reset()
-		// Center the b.
-		half := width / 2
-		for w := range half {
-			b.Insert(s[half-1-w])
-		}
-		for w := range s[half:] {
-			s[w] = b.Filt(s[w+half])
-		}
-	}
-	for range N1 {
-		for w := range M {
-			s[w] = max(s[w], M[w])
-		}
-		filt()
-	}
-	filt() // Last one so envelope gets less boxy.
-
-	// Resample the envelope and scale the normal by difference between
-	// resampled and original envelopes (formant shift).
-	// Same thing as with compensating EQ.
-	on := min(nbins, int(float64(nbins)*fsh))
-	for w := 1; w < on; w++ {
-		var sa [6]float64
-		ow, x := math.Modf(float64(w) / fsh)
-		copy(sa[max(6/2-w, 0):], s[max(0, int(ow)-6/2):])
-		if int(ow) >= nbins {
-			break
-		}
-		normal[w] *= complex(bitsafe(bsplinemix(sa, x)/s[w]), 0)
-	}
-	fill(normal[on:], 0)
 }
 
 // bruteforcearrows calculates integration directions from local magnitude maxima.

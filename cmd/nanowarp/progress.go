@@ -36,6 +36,7 @@ func (p *Progress) Set(current, end float64) {
 		fmt.Fprint(p.f, " ")
 	}
 	i, f := math.Modf(n * float64(ew))
+	f = max(0, f)
 	fmt.Fprintf(p.f, "\r% 4.f%% ", n*100)
 	for range int(i) {
 		fmt.Fprint(p.f, string(semi[len(semi)-1]))
@@ -47,9 +48,8 @@ func (p *Progress) Set(current, end float64) {
 
 	now := time.Now()
 	elapsed := now.Sub(p.Start)
-	a := (current - p.Prev) / now.Sub(p.Prevt).Seconds()
 	b := current / elapsed.Seconds()
-	v := p.box.Filt(mix(a, b, unmix(0, end, current)))
+	v := p.box.Filt(b)
 	length := end / v * float64(time.Second)
 	if now.After(p.boxclock.Add(1 * time.Second)) {
 		p.lastbox = time.Duration(length).Round(time.Second)
