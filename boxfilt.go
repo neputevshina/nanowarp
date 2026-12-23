@@ -1,16 +1,22 @@
 package nanowarp
 
 type boxfilt struct {
+	prering   [128]float64
 	ring      []float64
 	n, j, len int
-	avg       float64
+	avg, fn   float64
 }
 
 func boxfiltNew(length int) *boxfilt {
 	f := &boxfilt{}
 	f.n = length
+	f.fn = float64(length)
 	f.len = length
-	f.ring = make([]float64, 2*length)
+	if length <= len(f.prering) {
+		f.ring = f.prering[:length]
+	} else {
+		f.ring = make([]float64, length)
+	}
 	f.j = 0
 	return f
 }
@@ -20,6 +26,7 @@ func (f *boxfilt) Resize(n int) {
 		panic(`n > len`)
 	}
 	f.n = n
+	f.fn = float64(n)
 	f.j = 0
 }
 
@@ -30,12 +37,9 @@ func (f *boxfilt) Reset() {
 }
 
 func (f *boxfilt) Insert(v float64) {
-	conj := func(j int) int { return (j + f.n) % f.n }
-	f.avg += (v - f.ring[f.j]) / float64(f.n)
+	f.avg += (v - f.ring[f.j]) / f.fn
 	f.ring[f.j] = v
-	f.ring[conj(f.j)] = v
-	f.j++
-	f.j = conj(f.j)
+	f.j = (f.j + 1) % f.n
 }
 
 func (f *boxfilt) Take() (avg, delay float64) {

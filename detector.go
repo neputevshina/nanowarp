@@ -104,7 +104,7 @@ func (n *detector) noveltyCurveProcess(ar dspio.GrainSeeker, aw dspio.SignalWrit
 
 		fill(fl, c)
 		mul(fl, n.a.Wr)
-		_, err = gw.SignalWrite(nil, [][]float64{fl, fr})
+		_, err = gw.GrainWrite(nil, [][]float64{fl, fr})
 		if err != nil {
 			return err
 		}
@@ -113,9 +113,6 @@ func (n *detector) noveltyCurveProcess(ar dspio.GrainSeeker, aw dspio.SignalWrit
 }
 
 func (n *detector) dilatePeakSelectProcess(ar dspio.SignalReader, aw dspio.SignalWriter, ons chan Onset) (err error) {
-	if gr, ok := ar.(*dspio.GrainReader); ok && gr.Hop != gr.N() {
-		panic(`onsetFunctionWriter: non-overlapping reader required`)
-	}
 	step := int(float64(n.m.maxN)) | 1 + 1
 	hop := step / 2
 	gr := dspio.NewOfflineGrainReader(step, hop, ar)
@@ -135,7 +132,7 @@ func (n *detector) dilatePeakSelectProcess(ar dspio.SignalReader, aw dspio.Signa
 		defer close(ons)
 	}
 	for {
-		_, err := gr.SignalRead(nil, gs)
+		_, err := gr.GrainRead(nil, gs)
 		if err != nil {
 			if err == io.EOF {
 				err = nil
@@ -158,7 +155,7 @@ func (n *detector) dilatePeakSelectProcess(ar dspio.SignalReader, aw dspio.Signa
 		track += hop
 
 		if aw != nil {
-			_, err = gw.SignalWrite(nil, [][]float64{gs[1], gs[0]})
+			_, err = gw.GrainWrite(nil, [][]float64{gs[1], gs[0]})
 			if err != nil {
 				if err == io.EOF {
 					err = nil

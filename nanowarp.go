@@ -306,20 +306,34 @@ type bodgeScanner struct {
 	orig   dspio.SignalReader
 	dp, wp *pipea
 
-	start int64
+	start, end int64
 
-	bufo  [][]float64
-	knife [][]float64
+	bufochop int
+	bufo     [][]float64
+	knife    [][]float64
 
-	cond sync.Cond
+	mux sync.Mutex
 }
 
 type pipea struct {
 	s *bodgeScanner
 }
 
+func len64[T any](s []T) int64 { return int64(len(s)) }
+
 func (p *pipea) GrainSeek(prr error, offset int64, out [][]float64) error {
-	panic("unimplemented")
+	// nch := p.NchRead()
+	// Accumulate if free.
+	if offset+len64(out[0]) > p.s.end {
+		// for ch := range nch {
+		// 	copy(p.s.bufo[ch], p.s.bufo[ch][p.s.end:])
+		// 	// p.s.knife =
+		// }
+		p.s.orig.SignalRead(nil, p.s.bufo)
+		p.s.end = len64(p.s.bufo[0])
+	}
+
+	return nil
 }
 
 func (p *pipea) NchRead() int { return p.s.orig.NchRead() }

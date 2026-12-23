@@ -59,12 +59,12 @@ func (r *GrainReader) N() int { return r.n }
 
 func (r *GrainReader) Offline() bool { return r.offline }
 
-// SignalRead reads the next overlapped grain from input.
+// GrainRead reads the next overlapped grain from input.
 // It returns the amount of samples actually read from the input (at least r.Hop),
 // but fills the grain with r.N()-r.Hop previous samples.
 //
-// SignalRead expects grain[ch] for every ch to contain at least nfft samples.
-func (r *GrainReader) SignalRead(prr error, grain [][]float64) (n int, err error) {
+// GrainRead expects grain[ch] for every ch to contain at least nfft samples.
+func (r *GrainReader) GrainRead(prr error, grain [][]float64) (n int, err error) {
 	if prr != nil {
 		return 0, prr
 	}
@@ -99,8 +99,6 @@ func (r *GrainReader) SignalRead(prr error, grain [][]float64) (n int, err error
 
 // NchRead returns the minimum expected by the reader number of channels in the input buffer of a SignalRead call.
 func (r *GrainReader) NchRead() int { return r.nch }
-
-var _ SignalReader = &GrainReader{}
 
 type GrainWriter struct {
 	// Hop is the write advance in samples.
@@ -160,15 +158,15 @@ func (w *GrainWriter) N() int { return w.n }
 
 func (r *GrainWriter) Offline() int { return r.offline }
 
-// SignalWrite writes the next overlap-added grain to the output.
+// GrainWrite writes the next overlap-added grain to the output.
 // It returns the amount of samples written to the output (at least r.Hop),
 // but adds the whole buffer to the accumulator, so data in grain is expected to be
 // different each time.
 //
 // In offline mode first nfft+Hop samples are skipped.
 //
-// SignalWrite takes no more than nfft samples from each channel of grain.
-func (w *GrainWriter) SignalWrite(prr error, grain [][]float64) (n int, err error) {
+// GrainWrite takes no more than nfft samples from each channel of grain.
+func (w *GrainWriter) GrainWrite(prr error, grain [][]float64) (n int, err error) {
 	if prr != nil {
 		return 0, prr
 	}
@@ -215,8 +213,6 @@ func (w *GrainWriter) SignalWrite(prr error, grain [][]float64) (n int, err erro
 
 // NchWrite returns the minimum expected by the writer number of channels in the input buffer of a SignalWrite call.
 func (w *GrainWriter) NchWrite() int { return w.nch }
-
-var _ SignalWriter = &GrainWriter{}
 
 // GrainSeeker allows to read a grain of size number of multichannel samples
 // from the input at the given left-aligned offset from the start of the input.

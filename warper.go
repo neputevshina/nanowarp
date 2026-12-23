@@ -44,8 +44,6 @@ type warper struct {
 	norm, wgain float64 // Global normalization factor and grain-only normalization factor
 
 	a wbufs
-
-	stats Progress
 }
 
 type wbufs struct {
@@ -203,7 +201,7 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstrea
 			}
 		}
 
-		_, err = out.SignalWrite(nil, grain)
+		_, err = out.GrainWrite(nil, grain)
 		if err != nil {
 			return err
 		}
@@ -776,18 +774,10 @@ func (n *warper) compensate(mp []float64, stretch float64, fs float64) {
 	}
 }
 
-func lgd(x, xt []complex128, j int) float64 {
-	if cmplx.Abs(x[j]) == 0 {
-		return 0
-	}
-	e := -real(xt[j] / x[j])
-	return e
+func lgd(x, xt complex128) float64 {
+	return -real(xt / x)
 }
 
-func cif(x, xd []complex128, j int) float64 {
-	if cmplx.Abs(x[j]) < 1e-6 {
-		return 0
-	}
-	e := imag(xd[j]/x[j]) / math.Pi / 2
-	return e
+func cif(x, xd complex128) float64 {
+	return imag(xd/x) / math.Pi / 2
 }

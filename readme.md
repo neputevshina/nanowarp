@@ -117,7 +117,7 @@ Transient triplication, characteristic to all PVDRs, is mitigated by reshaping t
 buffer by log difference between stretched LGD[2] and stretched and truncated LGD.
 This mechanism can be enabled using the Hyperparams.TriplicationFix parameter or 
 `-triplefix` flag in CLI.
-It is disabled by default because of controversial (at least to my ears) effects for quality.
+It is disabled by default because of controversial (at least to my ears) effects on quality.
 
 Pitch shifting is done through stretching and resampling. Stretch phasor is modified according to
 the pitch envelope, which is then compensated in the resampler. The resampler is a 30-point fractional delay sinc filter bank 
@@ -144,6 +144,8 @@ but currently sounds best on audio data with aforementioned parameters.
 
 
 ## Notes and todo
+- [ ] context.Context in each process.
+- [ ] GrainSeek in Phasor and Envelope.
 - [x] Parallel detection and warping.
 - [ ] Speed-up and improve the frequency response of the resampler.
 - [ ] Improve onset detection.

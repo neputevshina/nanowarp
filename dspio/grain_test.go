@@ -65,10 +65,10 @@ func TestGrainReaderOverlap(t *testing.T) {
 	r := NewGrainReader(8, 4, &mockReader{data: [][]float64{data}, hop: 4})
 	g1 := make2(1, 8)
 	g2 := make2(1, 8)
-	if _, err := r.SignalRead(nil, g1); err != nil {
+	if _, err := r.GrainRead(nil, g1); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.SignalRead(nil, g2); err != nil {
+	if _, err := r.GrainRead(nil, g2); err != nil {
 		t.Fatal(err)
 	}
 	if !slicesEqual(g1[0][4:], g2[0][:4]) {
@@ -86,7 +86,7 @@ func TestGrainWriterOverlapAdd(t *testing.T) {
 		g[0][i] = 1
 	}
 	for range 4 {
-		if _, err := w.SignalWrite(nil, g); err != nil {
+		if _, err := w.GrainWrite(nil, g); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -109,10 +109,10 @@ func TestGrainRoundTrip(t *testing.T) {
 
 	g := make2(1, nfft)
 	for range 3 {
-		if _, err := gr.SignalRead(nil, g); err != nil {
+		if _, err := gr.GrainRead(nil, g); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := gw.SignalWrite(nil, g); err != nil {
+		if _, err := gw.GrainWrite(nil, g); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -134,10 +134,10 @@ func TestGrainReaderOfflinePrimes(t *testing.T) {
 	r := NewOfflineGrainReader(8, 4, &mockReader{data: [][]float64{data}, hop: 4})
 	g1 := make2(1, 8)
 	g2 := make2(1, 8)
-	if _, err := r.SignalRead(nil, g1); err != nil {
+	if _, err := r.GrainRead(nil, g1); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.SignalRead(nil, g2); err != nil {
+	if _, err := r.GrainRead(nil, g2); err != nil {
 		t.Fatal(err)
 	}
 	if !slicesEqual(g1[0], data[:8]) {
@@ -158,7 +158,7 @@ func TestGrainWriterOfflineSkipsLeadingZeros(t *testing.T) {
 		g[0][i] = 1
 	}
 	for range 4 {
-		if _, err := w.SignalWrite(nil, g); err != nil {
+		if _, err := w.GrainWrite(nil, g); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -182,10 +182,10 @@ func TestGrainRoundTripOffline(t *testing.T) {
 
 	g := make2(1, nfft)
 	for range 3 {
-		if _, err := gr.SignalRead(nil, g); err != nil {
+		if _, err := gr.GrainRead(nil, g); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := gw.SignalWrite(nil, g); err != nil {
+		if _, err := gw.GrainWrite(nil, g); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -238,14 +238,14 @@ func TestGrainAnasyn(t *testing.T) {
 
 	g := make2(1, nfft)
 	for range 100 {
-		n, _ := gr.SignalRead(nil, g)
+		n, _ := gr.GrainRead(nil, g)
 		if n != hop {
 			t.Fatalf("read: n != hop, got %d", n)
 		}
 		for i := range nfft {
 			g[0][i] *= hann2[i]
 		}
-		n, _ = gw.SignalWrite(nil, g)
+		n, _ = gw.GrainWrite(nil, g)
 		if n != hop {
 			t.Fatalf("write: n != hop, got %d", n)
 		}
