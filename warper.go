@@ -394,7 +394,6 @@ func (n *warper) fmtshift(M []float64, normal []complex128, fsh float64, width i
 	a := n.a
 	b := n.fmtbox
 	nbins := n.nbins
-	const N1 = 10
 
 	width |= 1 // Even-sized filter will drift peaks.
 
@@ -414,7 +413,7 @@ func (n *warper) fmtshift(M []float64, normal []complex128, fsh float64, width i
 			s[w] = b.Filt(s[w+half])
 		}
 	}
-	for range N1 {
+	for range 6 {
 		for w := range M {
 			s[w] = max(s[w], M[w])
 		}

@@ -1,8 +1,7 @@
 package nanowarp
 
 type boxfilt struct {
-	prering   [128]float64
-	ring      []float64
+	ring      [128]float64
 	n, j, len int
 	avg, fn   float64
 }
@@ -12,11 +11,6 @@ func boxfiltNew(length int) *boxfilt {
 	f.n = length
 	f.fn = float64(length)
 	f.len = length
-	if length <= len(f.prering) {
-		f.ring = f.prering[:length]
-	} else {
-		f.ring = make([]float64, length)
-	}
 	f.j = 0
 	return f
 }
@@ -32,7 +26,7 @@ func (f *boxfilt) Resize(n int) {
 
 func (f *boxfilt) Reset() {
 	f.j = 0
-	clear(f.ring)
+	clear(f.ring[:])
 	f.avg = 0
 }
 
