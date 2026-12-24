@@ -165,7 +165,7 @@ func Dump(err error, topath string) error {
 			err = dumpTexture[uint8](nil, w, topath)
 		}
 		if err != nil {
-			return err
+			panic(err)
 		}
 	}
 	for _, d := range dists {
