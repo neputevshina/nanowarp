@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/neputevshina/nanowarp/dspio"
+	"github.com/neputevshina/nanowarp/oscope"
 	"github.com/neputevshina/pffft"
 	"gonum.org/v1/gonum/cmplxs"
 	"gonum.org/v1/gonum/floats"
@@ -50,7 +51,6 @@ type wbufs struct {
 	S, Mid, Fmid         []float64      // Scratch buffers
 	F, M, P              []float64      `size:"nbins"` // Magnitudes: future, current and previous
 	Fa, Ma               []float64      `size:"nbins"` // Compensated magnitudes for arrows
-	Lgd                  []float64      `size:"nbins"` // Cached LGD
 	Ph                   []float64      `size:"nbins"` // Current phase
 	Past                 []float64      // Phase accumulator
 	Fadv, Tadv           []float64      // Partial derivatives of phase
@@ -59,7 +59,7 @@ type wbufs struct {
 	Fd, Ft               []complex128   // Future reassignment
 	C, Co                [][]complex128 // Channel differences, original channels
 	Mp, Fl, Xl           []float64      `size:"nbins"` // [warper.compensate] factor cache
-	Fmt                  []float64      `size:"nbins"` // Formant EQ
+	FmtA, FmtB           []float64      `size:"nbins"` // Formant EQ
 }
 
 func warperNew(nbuf, osamp, nch int, nanowarp *Nanowarp) (n *warper) {
@@ -406,13 +406,32 @@ func (n *warper) fmtshift(M []float64, normal []complex128, fsh float64, width i
 		b.Reset()
 		// Center the b.
 		half := width / 2
-		for w := range half {
-			b.Insert(s[half-1-w])
+		n := width - 1
+		for w := range n {
+			b.Insert(s[n-w])
 		}
 		for w := range s[half:] {
 			s[w] = b.Filt(s[w+half])
 		}
 	}
+
+	// clear(a.FmtA)
+	// s, o := a.FmtA, a.FmtB
+	// b.Resize(width)
+	// // While maximizing with original, box blur is applied multiple times,
+	// // effectively approaching gaussian.
+	// filt := func() {
+	// 	half := width / 2
+	// 	o[0] = sum(s[:half]) / float64(width)
+	// 	for w := 1; w < len(s)-half; w++ {
+	// 		avg := (s[w+half] - s[abs(w-half+1)]) / float64(width)
+	// 		o[w] = o[w-1] + avg
+	// 	}
+	// 	copy(s, o)
+	// 	// a.FmtA, a.FmtB = a.FmtB, a.FmtA
+	// 	// s, o = a.FmtA, a.FmtB
+	// }
+
 	for range 6 {
 		for w := range M {
 			s[w] = max(s[w], M[w])
@@ -420,6 +439,10 @@ func (n *warper) fmtshift(M []float64, normal []complex128, fsh float64, width i
 		filt()
 	}
 	filt() // Last one so envelope gets less boxy.
+
+	oscope.Enable = true
+	oscope.Oscope(slices.Clone(s), oscope.Name(`envelope`))
+	oscope.Oscope(slices.Clone(M), oscope.Name(`mag`))
 
 	// Resample the envelope and scale the normal by difference between
 	// resampled and original envelopes (formant shift).

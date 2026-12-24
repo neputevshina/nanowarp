@@ -83,4 +83,12 @@ type Filter interface {
 func Filt(f Filter, buf []float64, align int, edges rune) {
 
 }
+
+// Filtfilt applies a zero-phase filtering to the buffer using a given [Filter].
+//
+// If [Filter] is a [Filtfilter], it calls [Filtfilter.Filtfilt] instead, which is
+// assumed to be a more efficient implementation.
+func Filtfilt(f Filter, buf []float64, align int, edges rune) {
+
+}
 */

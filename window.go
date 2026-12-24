@@ -4,7 +4,7 @@ import (
 	"math"
 	"slices"
 
-	"gonum.org/v1/gonum/dsp/fourier"
+	"github.com/neputevshina/pffft"
 )
 
 // kaiser is Kaiser window function.
@@ -76,7 +76,7 @@ func blackmanHarrisClassic(out []float64) {
 }
 
 // blackmanHarris92dB is a four-term -92 dB Blackman-Harris window function.
-// See blackmanHarrisClassic.
+// See [blackmanHarrisClassic].
 func blackmanHarris92dB(out []float64) {
 	for i := range out {
 		x := float64(i) / float64(len(out))
@@ -123,9 +123,9 @@ func windowT(out, w []float64) {
 	}
 }
 
-// windowDx calculates the derivative of w using DFT.
+// windowDx calculates the derivative of w.
 func windowDx(out, w []float64) {
-	f := fourier.NewFFT(len(w))
+	f := pffft.NewFFT(len(w))
 	s := f.Coefficients(nil, w)
 	for i := range s {
 		s[i] *= complex(0, float64(i))
