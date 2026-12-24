@@ -56,10 +56,11 @@ func findetc[T any](etc []Etc) (int, T, bool) {
 	return i, z, i >= 0
 }
 
-func Oscope(a any, etc ...Etc) {
+func Oscope[T any](a []T, etc ...Etc) {
 	if !Enable {
 		return
 	}
+	a = slices.Clone(a)
 	pc, file, line, ok := runtime.Caller(1)
 	wh := [2]uintptr{pc, getGID()}
 	w, k := watches[wh]
