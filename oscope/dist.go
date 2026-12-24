@@ -1,3 +1,5 @@
+//go:build oscope
+
 package oscope
 
 import (
@@ -40,9 +42,6 @@ type dist struct {
 }
 
 func Histo(v float64, etc ...Etc) {
-	if !Enable {
-		return
-	}
 	pc, file, line, ok := runtime.Caller(1)
 	wh := [2]uintptr{pc, getGID()}
 	d, k := dists[wh]

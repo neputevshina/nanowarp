@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/neputevshina/nanowarp/dspio"
+	"github.com/neputevshina/nanowarp/oscope"
 	"github.com/neputevshina/pffft"
 	"gonum.org/v1/gonum/cmplxs"
 	"gonum.org/v1/gonum/floats"
@@ -439,8 +440,8 @@ func (n *warper) fmtshift(M []float64, normal []complex128, fsh float64, width i
 	}
 	filt() // Last one so envelope gets less boxy.
 
-	// oscope.Oscope(s, oscope.Name(`envelope`))
-	// oscope.Oscope(M, oscope.Name(`mag`))
+	oscope.Oscope(s, oscope.Name(`envelope`))
+	oscope.Oscope(M, oscope.Name(`mag`))
 
 	// Resample the envelope and scale the normal by difference between
 	// resampled and original envelopes (formant shift).
