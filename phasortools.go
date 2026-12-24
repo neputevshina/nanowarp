@@ -63,3 +63,15 @@ func (n *Nanowarp) bendPhasorStream(old, ppitch *Phasor, new chan Phasorpoint, o
 	new <- Phasorpoint{I: a.I + tsa/2, J: ppitch.elems[len(ppitch.elems)-1].I}
 	close(new)
 }
+
+func (n *Nanowarp) unwarpedPhasorStream(old, ppitch *Phasor, new chan Phasorpoint) {
+	for _, p := range old.elems {
+		// Same as in bendPhasorStream, but without transients.
+		var j float64
+		oj := old.SampleI(p.I)
+		j = ppitch.SampleJ(oj)
+
+		new <- Phasorpoint{I: p.I, J: j}
+	}
+	close(new)
+}

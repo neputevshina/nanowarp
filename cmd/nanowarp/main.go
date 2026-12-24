@@ -143,14 +143,15 @@ Quality and behavior:
   -triplefix
 	Behavior of limiting of magnitude spectrum by local group delay.
 	Tries to bring back horizontal consistency that was lost at the stretch.
-	0 disables it.
-	1 uses square root law.
-	2 uses linear law.
-	When it's disabled, Nanowarp sounds colder, harsher, but more believable and true to original.
-	If set to 1 it sounds smoother, leaves feelings intact, but sounds obviously manipulated, 
-	and plastic in a pleasant and musical way.
-	2 is somewhere between, probably how it should sound.
 	On extreme stretches it mitigates transient triplication.
+	0 fully disables it.
+	1 expects that LGD is related to magnitude and shapes it accordingly.
+	2 is a square root of 1.
+	3 is a simple linear model.
+	When it's disabled, Nanowarp sounds colder, harsher, but more believable and true to original.
+	If set to 2 it sounds smoother, leaves feelings intact, but sounds obviously manipulated, 
+	and plastic in a pleasant and musical way.
+	1 is somewhere in between, probably how it should sound.
 	Default is 0.
   -th
 	Minimum amount of frequency bins a trajectory must travel in one frame to be destroyed.

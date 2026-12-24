@@ -17,7 +17,7 @@ import "math"
 
 // i0 is a zeroth-order modified Bessel function of the first kind.
 func i0(x float64) float64 {
-	x = abs(x)
+	x = math.Abs(x)
 	if x <= 8 {
 		y := x/2 - 2
 		return math.Exp(x) * chbevl(y, i0A)

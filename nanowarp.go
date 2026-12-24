@@ -105,11 +105,10 @@ type Hyperparams struct {
 	// Fixes echo in time on large stretches and cleans up the sound on typical sizes.
 	// Will make the sound thinner, but for some material this is preferrable.
 	//
-	// -1 fully disables it.
-	// 0 fully disables it too.
-	// 1 forces limiting only for anti-causal displacement.
-	// 2 forces limiting for all displacement.
-	// 3 same as 2 but for coefficients greater than 4.
+	// 0 fully disables it.
+	// 1 expects that LGD is related to magnitude and shapes it accordingly.
+	// 2 is a square root of 1.
+	// 3 is a simple linear model.
 	TriplicationFix int
 
 	// Base window size in samples at 48000 Hz. The true value is corrected for input sample rate.
@@ -222,17 +221,21 @@ func (n *Nanowarp) projectProcess(method string, r dspio.GrainReadSeeker, w dspi
 		resamp = n.integratePitch(nvls.Pitch)
 	}
 
-	if n.opts.Resets > -2 {
-		po, pi := dspio.GoPipe(2)
-		po1, pi1 := dspio.GoPipe(r.NchRead())
-		wg := sync.WaitGroup{}
-		onsc := make(chan Onset)
-		phsc := make(chan Phasorpoint)
-		var ww dspio.SignalWriter = pi1
-		if noresamp {
-			ww = w
-		}
+	po, pi := dspio.GoPipe(2)
+	po1, pi1 := dspio.GoPipe(r.NchRead())
+	wg := sync.WaitGroup{}
+	onsc := make(chan Onset)
+	phsc := make(chan Phasorpoint)
+	var ww dspio.SignalWriter = pi1
+	if noresamp {
+		ww = w
+	}
 
+	if n.opts.Resets == -2 {
+		wg.Go(func() {
+			n.unwarpedPhasorStream(phasor, resamp, phsc)
+		})
+	} else {
 		wg.Go(func() {
 			err := n.detector.noveltyCurveProcess(r, pi)
 			if err != nil {
@@ -249,50 +252,47 @@ func (n *Nanowarp) projectProcess(method string, r dspio.GrainReadSeeker, w dspi
 		wg.Go(func() {
 			n.bendPhasorStream(phasor, resamp, phsc, onsc)
 		})
-		switch method {
-		case `process`:
+	}
+	switch method {
+	case `process`:
+		wg.Go(func() {
+			grw := dspio.NewRegularToOfflineGrainWriter(n.warper.nbuf, n.warper.hop, ww)
+			n.warper.process(r, grw, phsc, resamp, resamp.elems[len(resamp.elems)-1].I, nvls)
+			pi1.Close() // Useless if noresamp, closes ww if not.
+		})
+		if !noresamp {
 			wg.Go(func() {
-				grw := dspio.NewRegularToOfflineGrainWriter(n.warper.nbuf, n.warper.hop, ww)
-				n.warper.process(r, grw, phsc, resamp, resamp.elems[len(resamp.elems)-1].I, nvls)
-				pi1.Close() // Useless if noresamp, closes ww if not.
-			})
-			if !noresamp {
-				wg.Go(func() {
-					err := resampleProcess(po1, w, resamp)
-					if err != nil {
-						panic(err)
-					}
-				})
-			}
-		case `project`:
-			wg.Go(func() {
-				bps := []Breakpoint{}
-				php := []Phasorpoint{}
-				for p := range phsc {
-					php = append(php, p)
-				}
-				ph, err := NewPhasor(php)
+				err := resampleProcess(po1, w, resamp)
 				if err != nil {
 					panic(err)
 				}
-				ph.Mutate(func(p []Phasorpoint) []Phasorpoint {
-					for _, e := range p {
-						if outputTimescale {
-							bps = append(bps, Bp(e.J, ph.Dy(e.J+1)))
-						} else {
-							bps = append(bps, Bp(e.I, ph.Dy(e.J+1)))
-						}
-					}
-					return p
-				})
-				coeffs, _ = NewEnvelope(bps)
 			})
 		}
-		wg.Wait()
-		return
+	case `project`:
+		wg.Go(func() {
+			bps := []Breakpoint{}
+			php := []Phasorpoint{}
+			for p := range phsc {
+				php = append(php, p)
+			}
+			ph, err := NewPhasor(php)
+			if err != nil {
+				panic(err)
+			}
+			ph.Mutate(func(p []Phasorpoint) []Phasorpoint {
+				for _, e := range p {
+					if outputTimescale {
+						bps = append(bps, Bp(e.J, ph.Dy(e.J+1)))
+					} else {
+						bps = append(bps, Bp(e.I, ph.Dy(e.J+1)))
+					}
+				}
+				return p
+			})
+			coeffs, _ = NewEnvelope(bps)
+		})
 	}
-
-	panic(`sorry, won't work now, try commit ca91c047`)
+	wg.Wait()
 
 	// TODO Remap pitch to phasor if not detecting transients.
 	// 	Just go through each point of phasor and apply resamp to

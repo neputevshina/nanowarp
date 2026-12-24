@@ -38,7 +38,6 @@ type warper struct {
 	trace   []float64 // Ridge accumulator
 	ftrace  []float64 // Filtered trace
 	ridges  []uint    // Extracted ridges
-	fmtbox  *boxfilt
 
 	prevstretch float64 // Previous frame stretch, see [wbufs.Mp]
 
@@ -98,7 +97,6 @@ func warperNew(nbuf, osamp, nch int, nanowarp *Nanowarp) (n *warper) {
 	n.ridges = make([]uint, n.nbins)
 	n.trace = make([]float64, n.nbins)
 	n.ftrace = make([]float64, n.nbins)
-	n.fmtbox = boxfiltNew(n.nbins)
 
 	return
 }
@@ -300,16 +298,21 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, s, sf float64, reset, s
 				disp := abs((grainwrap(n.nbuf, real(a.Ft[w]/a.Fx[w])) / float64(n.nbuf/2)))
 				if disp == 1 {
 					a.Fl[w] = 0
-				} else {
-					if n.root.opts.TriplicationFix == 1 {
-						// Best sweep response in mid to high frequencies.
-						// Best meaning most similar to the ground truth sweep
-						// of the same speed.
-						a.Fl[w] = math.Sqrt((1 - min(1, disp*sf)) / (1 - disp))
-					} else {
-						// Best in 10kHz+. Should be the ideal, but isn't.
-						a.Fl[w] = (1 - min(1, disp*sf)) / (1 - disp)
-					}
+					a.Fa[w] = 0
+					continue
+				}
+				switch n.root.opts.TriplicationFix {
+				case 1:
+					// Best in 10kHz+. Should be the ideal, but isn't.
+					a.Fl[w] = (1 - min(1, disp*sf)) / (1 - disp)
+				case 2:
+					// Best sweep response in mid to high frequencies.
+					// Best meaning most similar to the ground truth sweep
+					// of the same speed.
+					a.Fl[w] = math.Sqrt((1 - min(1, disp*sf)) / (1 - disp))
+				case 3:
+					// Dumb linear model, doesn't correspond to anything.
+					a.Fl[w] = max(0, 1-disp*sf)
 				}
 				a.Fa[w] *= a.Fl[w]
 			}
@@ -392,13 +395,11 @@ func (n *warper) fmtshift(M []float64, normal []complex128, fsh float64, width i
 		return
 	}
 	a := n.a
-	b := n.fmtbox
 	nbins := n.nbins
 
 	width |= 1 // Even-sized filter will drift peaks.
 
 	s, o := a.FmtA, a.FmtB
-	b.Resize(width)
 	// While maximizing with original, box blur is applied multiple times,
 	// effectively approaching gaussian.
 	filt := func() {
