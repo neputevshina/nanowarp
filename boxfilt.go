@@ -80,7 +80,9 @@ type Filter interface {
 //   - literal 0 ('\x00') zeroes edges out.
 //
 // Any other value of this parameter is invalid and results in panic.
-func Filt(f Filter, buf []float64, align int, edges rune) {
+//
+// out and buf MAY overlap in memory.
+func Filt(f Filter, out, buf []float64, align int, edges rune) {
 
 }
 
@@ -88,7 +90,9 @@ func Filt(f Filter, buf []float64, align int, edges rune) {
 //
 // If [Filter] is a [Filtfilter], it calls [Filtfilter.Filtfilt] instead, which is
 // assumed to be a more efficient implementation.
-func Filtfilt(f Filter, buf []float64, align int, edges rune) {
+//
+// out and buf CANNOT overlap in memory.
+func Filtfilt(f Filter, out, buf []float64, align int, edges rune) {
 
 }
 */

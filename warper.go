@@ -397,41 +397,29 @@ func (n *warper) fmtshift(M []float64, normal []complex128, fsh float64, width i
 
 	width |= 1 // Even-sized filter will drift peaks.
 
-	clear(a.S)
-	s := a.S[:nbins]
+	s, o := a.FmtA, a.FmtB
 	b.Resize(width)
 	// While maximizing with original, box blur is applied multiple times,
 	// effectively approaching gaussian.
 	filt := func() {
-		b.Reset()
-		// Center the b.
-		half := width / 2
-		n := width - 1
-		for w := range n {
-			b.Insert(s[n-w])
+		half := width/2 + 1
+		o[0] = sum(s[:half]) / float64(width)
+		for w := 1; w < half; w++ {
+			r := 0.
+			if w-half >= 0 {
+				r = s[w-half]
+			}
+			o[w] = o[w-1] + (s[w+half-1]-r)/float64(width)
 		}
-		for w := range s[half:] {
-			s[w] = b.Filt(s[w+half])
+		o[half-1] = sum(s[:width]) / float64(width)
+		for w := half; w < len(s)-width; w++ {
+			o[w] = o[w-1] + (s[w+half-1]-s[w-half])/float64(width)
 		}
+		a.FmtA, a.FmtB = a.FmtB, a.FmtA
+		s, o = a.FmtA, a.FmtB
 	}
 
-	// clear(a.FmtA)
-	// s, o := a.FmtA, a.FmtB
-	// b.Resize(width)
-	// // While maximizing with original, box blur is applied multiple times,
-	// // effectively approaching gaussian.
-	// filt := func() {
-	// 	half := width / 2
-	// 	o[0] = sum(s[:half]) / float64(width)
-	// 	for w := 1; w < len(s)-half; w++ {
-	// 		avg := (s[w+half] - s[abs(w-half+1)]) / float64(width)
-	// 		o[w] = o[w-1] + avg
-	// 	}
-	// 	copy(s, o)
-	// 	// a.FmtA, a.FmtB = a.FmtB, a.FmtA
-	// 	// s, o = a.FmtA, a.FmtB
-	// }
-
+	clear(s)
 	for range 6 {
 		for w := range M {
 			s[w] = max(s[w], M[w])
