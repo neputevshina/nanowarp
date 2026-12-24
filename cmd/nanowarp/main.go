@@ -47,13 +47,14 @@ var ifr = flag.Int("if", 2, `PGHI tonal ridge radius.`)
 var timemappath = flag.String("timemap", "", `Path to timemap file in rubberband program format.`)
 var flac = flag.Bool("flac", false, `Not implemented. Output FLAC encoded file.`)
 var experiment = flag.Int("experiment", 0, "DON'T USE: run a `number`ed experiment instead of nanowarp.")
-var notriple = flag.Int("triplefix", 0, `Behavior of limiting of local group delay.`)
+var triplefix = flag.Int("triplefix", 0, `Behavior of limiting of local group delay.`)
 var nfft = flag.Int("nfft", 3600, "Base window size at 48000 Hz sample rate.")
 var tl = flag.Int("tl", 6, "Transient length in frames.")
 var th = flag.Int("th", 5, `PGHI transient ridge height.`)
 var project = flag.String("project", "", `Output tab-separated envelope of stretch coefficients for the input audio to stdout.`)
 var memprofile = flag.String("memprofile", "", "write memory profile to `file`")
 var version = flag.Bool("version", false, "print nanowarp version")
+var picowarp = flag.Bool("picowarp", false, "preview picowarp")
 
 var versionString string
 
@@ -180,6 +181,8 @@ Debug:
 	DON'T USE: run a numbered experiment instead of nanowarp.
   -flac
 	Not implemented. Output FLAC encoded file instead of float32 WAV.
+  -picowarp
+	Preview behavior of Picowarp. Equivalent to “-q -1 -resets -2 -triplefix 1”
 `)
 	}
 	flag.Parse()
@@ -318,6 +321,12 @@ func main() {
 		pch = make(chan nanowarp.Progress)
 	}
 
+	if *picowarp {
+		*q = -1
+		*resets = -2
+		*triplefix = 1
+	}
+
 	opts := nanowarp.DefaultOptions()
 	opts.Onsets = *onsets
 	opts.Quality = *q
@@ -328,7 +337,7 @@ func main() {
 	hp.ScalePool = false
 	hp.InfluenceRadius = *ifr
 	hp.LongRidgeLength = *ri
-	hp.TriplicationFix = *notriple
+	hp.TriplicationFix = *triplefix
 	hp.BaseNFFT = *nfft
 	hp.TransientLength = *tl
 	hp.HighRidgeHeight = *th
