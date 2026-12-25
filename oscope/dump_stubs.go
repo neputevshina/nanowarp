@@ -2,6 +2,8 @@
 
 package oscope
 
+const Enabled = false
+
 // Oscope accumulates frames of data to dump them later to a picture.
 //
 // It does nothing by default and can be enabled using “oscope” build tag.

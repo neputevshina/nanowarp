@@ -94,7 +94,8 @@ advance can be obtained using only one windowed grain instead of two for simplic
 
 Nanowarp consists of three main processes: onset detection, warping and resampling. 
 All three are performed in parallel. 
-Current implementation performs calculations in 64-bit floats and is not vectorized.
+Current implementation performs calculations in 64-bit floats and is not vectorized 
+(read “4 to 10 times slower than it should be”).
 
 A phase ramp based on target coefficients for the entire output signal is generated. 
 Onsets are detected using a variant of Superflux method[3]. If onset is detected, phase ramp 
@@ -127,7 +128,7 @@ Occasional ≈-70dB artifacts due to phasor rounding errors are present.
 Envelope estimation for formant shifting is done using a simplified SuperVP's true envelope algorithm[5]
 where instead of cepstrum, a simple box blur is used. Due to repeated application for maximizing, 
 blur effectively converges to an approximation of gaussian. 
-Resampling of the envelope for warping is performed using the 6-point B-spline interpolator.
+Warping of the envelope is performed using the 6-point B-spline interpolator.
 
 The algorithm does not depend on input signal level (there are no absolute thresholds) 
 and does not use any type of psychoacoustics methods (e.g. masking) except onset detection.
@@ -157,13 +158,12 @@ but currently sounds best on audio data with aforementioned parameters.
 - [x] Give PGHI LGD-limited magnitudes if LGD limiter is enabled. Make stretched spectrogram plausible
       by correctly shaping the $|\nabla\varphi|$ and multiplying it with $|X|$. 
       *Technically done but in reality it's almost impossible*.
-- [ ] Calibrate warper's base nfft and partial derivative formulas. Again.
+- [ ] Calibrate warper's base nfft and LGD and CIF formulas. Again.
 - [ ] Input NaN detection and removal.
 - [ ] Extract dspio/wavio to an independent package.
 - [ ] Hypothesis: OfflineGrainReader and OfflineToOfflineGrainWriter to be removed. 
       Plain GrainReader and RegularToOfflineGrainWriter can be paired.
 - [ ] [Use a better H for PGHI.](https://arxiv.org/pdf/2604.25681)
-- [ ] Calibrate LGD and CIF formulas
 - [ ] Is it possible to make -q -1 be identical to PGHI?
 - [ ] Refactor the code to be easier to read: clearly differentiate 
       between inputs and ouputs in buffer-heavy code.

@@ -557,7 +557,6 @@ func (n *warper) pghiarrows(M, F []float64, arrows [][2]int, ridges []uint) [][2
 				n.arm[w] = false
 				narm--
 				heapPush(&n.heap, heaptriple{F[w], w, 0})
-
 			}
 		case 0:
 			if w >= 1 && n.arm[w-1] {
@@ -644,7 +643,7 @@ func (n *warper) bruteforcearrows(M, F []float64, arrows [][2]int, ridges []uint
 }
 
 // pghiintegrate integrates partial derivatives of phase using directions
-// obtained from pghiarrows.
+// obtained from pghiarrows or bruteforcearrows.
 func (n *warper) pghiintegrate(arrows [][2]int, Fadv, Tadv, Ph, Past []float64) {
 	for _, e := range arrows {
 		switch e[1] {
@@ -686,10 +685,6 @@ func fadv(x, xt []complex128, stretch, osamp float64, w int) float64 {
 	// A compromise:
 	// return -real(xt[w]/x[w])/(float64(len(x))-1*float64(w)/float64(len(x)))*math.Pi*stretch - math.Pi/osamp
 	//
-	// xx := float64(w) / float64(len(x)) / 2
-	// return -math.Pi / osamp
-	// flatter := stretch / 4
-	// hop := float64(len(x)) / osamp / warperOverlap
 	return -real(xt[w]/x[w])/float64(len(x))*math.Pi*stretch - math.Pi/osamp
 }
 

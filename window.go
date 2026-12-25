@@ -4,7 +4,7 @@ import (
 	"math"
 	"slices"
 
-	"github.com/neputevshina/pffft"
+	"gonum.org/v1/gonum/dsp/fourier"
 )
 
 // kaiser is Kaiser window function.
@@ -55,7 +55,7 @@ func windowT(out, w []float64) {
 
 // windowDx calculates the derivative of w.
 func windowDx(out, w []float64) {
-	f := pffft.NewFFT(len(w))
+	f := fourier.NewFFT(len(w)) // Not PFFFT, because gonum supports any nfft.
 	s := f.Coefficients(nil, w)
 	for i := range s {
 		s[i] *= complex(0, float64(i))

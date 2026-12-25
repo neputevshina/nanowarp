@@ -65,8 +65,9 @@ func init() {
 		fmt.Fprint(flag.CommandLine.Output(),
 			versionString, `
 Audio time stretching algorithm
-Copyright 2025-2027 neputevshina
 https://github.com/neputevshina/nanowarp
+Copyright 2025-2027 neputevshina
+Licensed under the Apache License, Version 2.0.
 
 Basic usage:
   -i path

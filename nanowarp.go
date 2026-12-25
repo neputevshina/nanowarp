@@ -148,9 +148,6 @@ func New(samplerate int, channels int, opts Options) (n *Nanowarp) {
 }
 
 func new(channels int, samplerate int, opts *Options) (n *Nanowarp) {
-	// TODO Fixed absolute bandwidth through zero-padding.
-	// Hint: nbuf is already there.
-	// TODO Find optimal bandwidths.
 	n = &Nanowarp{}
 	n.fs = samplerate
 	n.nch = channels
@@ -226,6 +223,7 @@ func (n *Nanowarp) projectProcess(method string, r dspio.GrainReadSeeker, w dspi
 	wg := sync.WaitGroup{}
 	onsc := make(chan Onset)
 	phsc := make(chan Phasorpoint)
+
 	var ww dspio.SignalWriter = pi1
 	if noresamp {
 		ww = w
@@ -293,10 +291,6 @@ func (n *Nanowarp) projectProcess(method string, r dspio.GrainReadSeeker, w dspi
 		})
 	}
 	wg.Wait()
-
-	// TODO Remap pitch to phasor if not detecting transients.
-	// 	Just go through each point of phasor and apply resamp to
-	// 	it like in bendPhasor().
 	return
 }
 

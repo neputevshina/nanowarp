@@ -18,6 +18,8 @@ import (
 	"golang.org/x/exp/constraints"
 )
 
+const Enabled = true
+
 type where [2]uintptr
 
 var watches = map[where]*watch{}

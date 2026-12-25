@@ -1,5 +1,5 @@
-github.com/neputevshina/pffft v1.0.0 h1:CpKtNEHzEzMoJxxWCYjEOOKRfQQZL8/kinbs3GLQyOo=
-github.com/neputevshina/pffft v1.0.0/go.mod h1:If755YFnScm/lRDc3FYeFOvh4nEJ0R4gFSEhlHqNZFQ=
+github.com/neputevshina/pffft v1.0.1 h1:fX4bYyWG1ZLxKqill6lNdfkN5lhJT2LLhm8LsTABLrQ=
+github.com/neputevshina/pffft v1.0.1/go.mod h1:If755YFnScm/lRDc3FYeFOvh4nEJ0R4gFSEhlHqNZFQ=
 golang.org/x/exp v0.0.0-20251002181428-27f1f14c8bb9 h1:TQwNpfvNkxAVlItJf6Cr5JTsVZoC/Sj7K3OZv2Pc14A=
 golang.org/x/exp v0.0.0-20251002181428-27f1f14c8bb9/go.mod h1:TwQYMMnGpvZyc+JpB/UAuTNIsVJifOlSkrZkhcvpVUk=
 golang.org/x/sys v0.47.0 h1:o7XGOvZQCADBQQ4Y7VNq2dRWQR7JmOUW8Kxx4ZsNgWs=

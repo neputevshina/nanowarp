@@ -74,9 +74,6 @@ func detectorNew(nfft, fs, nch int, onsetevery int, nanowarp *Nanowarp) (n *dete
 }
 
 func (n *detector) noveltyCurveProcess(ar dspio.GrainSeeker, aw dspio.SignalWriter) (err error) {
-	// if gr, ok := ar.(*dspio.GrainReader); ok && gr.Hop != gr.N() {
-	// 	panic(`onsetFunctionWriter: non-overlapping reader required`)
-	// }
 	// gr := dspio.NewOfflineGrainReader(n.nfft, n.hop, ar)
 	gw := dspio.NewOfflineOfflineGrainWriter(n.nfft, n.hop, aw)
 	gs := make([][]float64, n.nch)
@@ -216,7 +213,6 @@ func binfilt(mag, logram []float64, l, r []int) {
 	for i := range sfscale {
 		l, r := l[i], r[i]
 		logram[i] = slices.Max(mag[l:min(len(mag)-1, r)])
-		// logram[i] *= float64(l) / float64(len(mag))
 	}
 }
 
@@ -224,6 +220,5 @@ func binget(mag, logram []float64, l, r []int) {
 	for i := range sfscale {
 		l, r := l[i], min(len(mag)-1, r[i])
 		logram[i] = sum(mag[l:r]) / float64(r-l)
-		// logram[i] *= float64(l) / float64(len(mag))
 	}
 }
