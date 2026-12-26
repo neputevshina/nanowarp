@@ -154,8 +154,7 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstrea
 			progress <- Progress{
 				Current: float64(j),
 				End:     endj,
-				Process: `Warping`,
-			}
+				Process: `Warping`}
 		}
 
 		n.root.seekmux.Lock()

@@ -151,7 +151,9 @@ but currently sounds best on audio data with aforementioned parameters.
 - [x] Parallel detection and warping.
 - [ ] Speed-up and improve the frequency response of the resampler.
 - [ ] Improve onset detection.
-- [ ] Check the pitched phasor bending, it adds more interruptions than expected.
+- [x] Check the pitched phasor bending, it adds more interruptions than expected??? 
+  - This is about phasorStream and phasor before introduction of it. 
+    Diff of output indexes of both gives only small amount of places where they don't match.
 - [x] Extract pffft to an independent package.
 - [ ] Remove Cgo dependency. See https://github.com/neputevshina/pffft
 - [ ] AIFF support in dspio/wavio. Difference with WAV is only in byte order and some headers.

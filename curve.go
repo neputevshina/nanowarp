@@ -137,6 +137,9 @@ func (c *Phasor) Dy(j float64) (v float64) {
 func (c *Phasor) dx(f int) float64 {
 	delx := (c.elems[f+1].I - c.elems[f].I)
 	dely := (c.elems[f+1].J - c.elems[f].J)
+	if delx == dely {
+		return 1
+	}
 	return dely / delx
 }
 
