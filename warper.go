@@ -295,7 +295,7 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, s, sf float64, reset, s
 			//
 			// TODO Deduce correct formulas from log sweeps: olap 6 8x sweep vs. olap 48 1x sweep.
 			if a.F[w] > 0 {
-				disp := abs((grainwrap(n.nbuf, real(a.Ft[w]/a.Fx[w])) / float64(n.nbuf/2)))
+				disp := abs((grainwrap(n.nbuf, lgd(a.Fx[w], a.Ft[w])) / float64(n.nbuf/2)))
 				if disp == 1 {
 					a.Fl[w] = 0
 					a.Fa[w] = 0
@@ -314,6 +314,7 @@ func (n *warper) advance(ingrain, nextgrain [][]float64, s, sf float64, reset, s
 					// Dumb linear model, doesn't correspond to anything.
 					a.Fl[w] = max(0, 1-disp*sf)
 				}
+				a.Fl[w] = clamp(0, 1, a.Fl[w])
 				a.Fa[w] *= a.Fl[w]
 			}
 		}
@@ -580,7 +581,7 @@ func (n *warper) pghiarrows(M, F []float64, arrows [][2]int, ridges []uint) [][2
 
 // bruteforcearrows calculates integration directions from local magnitude maxima.
 //
-// It is ≈5 times faster than PGHI, but less accurate.
+// It is ≈5 times faster than PGHI, but much less accurate.
 func (n *warper) bruteforcearrows(M, F []float64, arrows [][2]int, ridges []uint) [][2]int {
 	fill(n.arm, true)
 	for w := range M {
@@ -675,7 +676,8 @@ func (n *warper) pghiintegrate(arrows [][2]int, Fadv, Tadv, Ph, Past []float64) 
 // (pp. 179-204). CRC Press.
 // https://hal.science/hal-00414583/document
 func fadv(x, xt []complex128, stretch, osamp float64, w int) float64 {
-	// TODO This exact line is the source of all mushiness.
+	return -real(xt[w]/x[w])/float64(len(x))*math.Pi*stretch - math.Pi/osamp
+	// TODO ↑ This exact line is the source of all mushiness.
 	//      The other way to improve it is to correctly implement momentary resets.
 	//
 	// len(x)-1 blends better while alternating between stretched and original in Sonic Lineup,
@@ -684,8 +686,6 @@ func fadv(x, xt []complex128, stretch, osamp float64, w int) float64 {
 	//
 	// A compromise:
 	// return -real(xt[w]/x[w])/(float64(len(x))-1*float64(w)/float64(len(x)))*math.Pi*stretch - math.Pi/osamp
-	//
-	return -real(xt[w]/x[w])/float64(len(x))*math.Pi*stretch - math.Pi/osamp
 }
 
 // tadv calculates the time-axis phase advance value based on
@@ -730,7 +730,7 @@ func tanhterp(x0, y0, x1, y1, skew, x float64) float64 {
 	return (y1-y0)*tanhstep(skew, unmix(x0, x1, x)) + y0
 }
 
-// compensate generates a stretch-adaptive EQ table for compensation the
+// compensate generates a stretch-adaptive EQ table for compensation of the
 // spectral energy losses of imperfect phase reconstruction.
 //
 // The method was calibrated on log scale sweeps from 20 to 20000 Hz.

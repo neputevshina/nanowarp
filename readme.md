@@ -71,6 +71,7 @@ to get the list of available options.
 
 
 ## Known issues
+- Phase ramps are not 100% correct. Expect timing issues and NaN/Inf at the first grain of the output.
 - “Ghosts” of the signal on formant shifting. Obviously something is wrong.
 - It really hates detecting transients in guitars. Bass guitars too. Expect smudged attacks sometimes.
 - Interruptions. Most noticeable on speedups of full songs without drums and long vocals, like *Макsим — Отпускаю* to 0.75x.
@@ -146,7 +147,7 @@ but currently sounds best on audio data with aforementioned parameters.
 
 ## Notes and todo
 - [ ] context.Context in each process.
-- [ ] GrainSeek in Phasor and Envelope.
+- [ ] Phasor and Envelope are GrainSeekers.
 - [x] Parallel detection and warping.
 - [ ] Speed-up and improve the frequency response of the resampler.
 - [ ] Improve onset detection.
