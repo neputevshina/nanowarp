@@ -26,17 +26,15 @@ func (n *Nanowarp) bendPhasorStream(old, ppitch *Phasor, new chan Phasorpoint, o
 		return tsa
 	}
 
-	var a Onset
 	prevjpr := 0.
 	for b := range onsets {
-		a = b
 		// TODO: Support non-monotonic phasors.
 		//	 Bend onset phasor with initial phasor.
 		i := b.I
 
 		// Apply pitch phasor through speed phasor so result
 		// is stretched with consideration of pitch.
-		// It will be counteracted in resampler after the warp.
+		// It will be counteracted in the resampler after the warp.
 		var j, dx float64
 		oj := old.SampleI(i)
 		if ppitch != nil {
@@ -60,7 +58,7 @@ func (n *Nanowarp) bendPhasorStream(old, ppitch *Phasor, new chan Phasorpoint, o
 		new <- Phasorpoint{I: i - r, J: j - r, reset: true}
 		new <- Phasorpoint{I: i + r, J: j + r}
 	}
-	new <- Phasorpoint{I: a.I + tsa/2, J: ppitch.elems[len(ppitch.elems)-1].I}
+	new <- Phasorpoint{I: old.elems[len(old.elems)-1].I, J: ppitch.elems[len(ppitch.elems)-1].I}
 	close(new)
 }
 
@@ -69,7 +67,11 @@ func (n *Nanowarp) unwarpedPhasorStream(old, ppitch *Phasor, new chan Phasorpoin
 		// Same as in bendPhasorStream, but without transients.
 		var j float64
 		oj := old.SampleI(p.I)
-		j = ppitch.SampleJ(oj)
+		if ppitch != nil {
+			j = ppitch.SampleJ(oj)
+		} else {
+			j = oj
+		}
 
 		new <- Phasorpoint{I: p.I, J: j}
 	}

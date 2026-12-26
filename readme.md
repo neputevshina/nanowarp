@@ -71,11 +71,11 @@ to get the list of available options.
 
 
 ## Known issues
-- Phase ramps are not 100% correct. Expect timing issues and NaN/Inf at the first grain of the output.
 - “Ghosts” of the signal on formant shifting. Obviously something is wrong.
 - It really hates detecting transients in guitars. Bass guitars too. Expect smudged attacks sometimes.
 - Interruptions. Most noticeable on speedups of full songs without drums and long vocals, like *Макsим — Отпускаю* to 0.75x.
-  Two possible solutions:
+  You can exchange time accuracy for less interrupts by greatly increasing transient length `-tl` from 6 to e.g. 10 or 12.
+  Two possible fixes:
   - On shrinks make analysis hop size constant and change synthesis hop size. Requires generating dual windows on the fly.
   - Just increase the overlap on shrinks twice.
 - On default -tl: tempo swinging due to large transient bypass size. Try *monica.com — frog* at the end.
