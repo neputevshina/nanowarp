@@ -188,7 +188,7 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstrea
 			// The user-facing scale is a lie, fmtshift can only work with odd-sized filters.
 			// This choice was made to protect user from thinking about
 			// quantization of this parameter.
-			esz = clamp(3, 50, int(nvls.Sparsity.Sample(ej)))*2 | 1
+			esz = clamp(3, 450, int(nvls.Sparsity.Sample(ej)))*2 | 1
 		}
 		normal, diff, mags := n.advance(lead, future, s, ns, reset, resets == -1, init)
 		n.fmtshift(mags, normal, fsh, esz)

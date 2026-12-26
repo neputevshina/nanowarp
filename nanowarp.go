@@ -132,6 +132,28 @@ type Hyperparams struct {
 	TransientLength int `default:"6"`
 }
 
+// Envelopes are curves, controlling some time-varying parameters of the algorithm.
+//
+// Each envelope can be nil and Nanowarp will skip this part of the process or
+// use default values for them.
+type Envelopes struct {
+	// Pitch change.
+	Pitch *Envelope
+
+	// Formant shift in semitones.
+	// At 0 no formant shift occurs.
+	Formant *Envelope
+
+	// Amount of simplification of magnitude spectrum for formant shift.
+	// This parameter is inverse of one called “envelope” in some algorithms and
+	// similar to one called “fundamental”.
+	//
+	// Valid range is integers from 3 to 450.
+	// If outside of this range value is clamped.
+	// If nil default value is assumed to be 15.
+	Sparsity *Envelope
+}
+
 // DefaultOptions returns an [Options] object initialized to defaults.
 func DefaultOptions() (opts Options) {
 	structinit(&opts)
@@ -167,28 +189,6 @@ func new(channels int, samplerate int, opts *Options) (n *Nanowarp) {
 // of multichannel samples.
 type Lengther interface {
 	Length() int
-}
-
-// Envelopes are curves, controlling some time-varying parameters of the algorithm.
-//
-// Each envelope can be nil and Nanowarp will skip this part of the process or
-// use default values for them.
-type Envelopes struct {
-	// Pitch change.
-	Pitch *Envelope
-
-	// Formant shift in semitones.
-	// At 0 no formant shift occurs.
-	Formant *Envelope
-
-	// Amount of simplification of magnitude spectrum for formant shift.
-	// This parameter is inverse of one called “envelope” in some algorithms and
-	// similar to one called “fundamental”.
-	//
-	// Valid range is integers from 3 to 50.
-	// If outside of this range value is clamped.
-	// If nil default value is assumed to be 12.
-	Sparsity *Envelope
 }
 
 // Process pefrorms the time-scale modification of r and writes the result to w.

@@ -63,6 +63,8 @@ to get the list of available options.
 
 ## Usage suggestions
 - Default settings of the algorithm are tuned to give best possible quality for any material.
+- `-pf -fspr <whatever the largest size available>` can be used for pitchdowns to preserve tonal balance. 
+  Because formant shifting is literally re-equalization, and sparsity is the width of each “bell EQ” point.
 - `-ri` and `-poolms` should be used together. If you are using shorter transient detection times,
   consider shortening tonal trajectory times too, will make interruptions problem better. 
   If you are going to make transient detection time equal to NFFT (≈75 ms), `-ri=7` gives less interruptions than default 8.
