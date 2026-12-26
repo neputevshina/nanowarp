@@ -30,6 +30,7 @@ type watch struct {
 	data    []any
 	etc     []Etc
 	norm    bool
+	apply   Apply
 }
 
 // It's okay to get goroutine ID for debugging purposes,
@@ -77,6 +78,8 @@ func Oscope[T any](a []T, etc ...Etc) {
 		w = watches[wh]
 		_, n, _ := findetc[Normalize](etc)
 		w.norm = bool(n)
+		_, ap, _ := findetc[Apply](etc)
+		w.apply = ap
 	}
 	w.data = append(w.data, a)
 }
@@ -113,11 +116,19 @@ func dumpTexture[T constraints.Integer | constraints.Float](err error, w *watch,
 	topath = path.Join(topath, w.outfile+".png")
 	data := w.data
 	type S = []T
-	n, x := data[0].(S)[0], data[0].(S)[0]
+	i := float64(data[0].(S)[0])
+	n, x := i, i
+	if w.apply != nil {
+		n, x = w.apply(i), w.apply(i)
+	}
 	for _, s := range data {
 		for _, e := range s.(S) {
-			n = min(n, e)
-			x = max(x, e)
+			o := float64(e)
+			if w.apply != nil {
+				o = w.apply(o)
+			}
+			n = min(n, o)
+			x = max(x, o)
 		}
 	}
 
@@ -128,10 +139,20 @@ func dumpTexture[T constraints.Integer | constraints.Float](err error, w *watch,
 	offset := float64(-n) * scale
 
 	img := image.NewGray(image.Rect(0, 0, width, height))
-	for x := range width {
-		for y := range height {
-			v := float64(data[x].(S)[y])*scale + offset
-			img.SetGray(x, y, color.Gray{Y: uint8(max(0, min(255, v+0.5)))})
+	if w.apply != nil {
+		for x := range width {
+			for y := range height {
+				v := w.apply(float64(data[x].(S)[y]))
+				v = v*scale + offset
+				img.SetGray(x, y, color.Gray{Y: uint8(max(0, min(255, v+0.5)))})
+			}
+		}
+	} else {
+		for x := range width {
+			for y := range height {
+				v := float64(data[x].(S)[y])*scale + offset
+				img.SetGray(x, y, color.Gray{Y: uint8(max(0, min(255, v+0.5)))})
+			}
 		}
 	}
 
