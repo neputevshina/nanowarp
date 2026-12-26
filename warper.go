@@ -407,12 +407,15 @@ func (n *warper) fmtshift(M []float64, normal []complex128, fsh float64, width i
 	filt := func() {
 		half := width/2 + 1
 		o[0] = sum(s[:half]) / float64(width)
-		for w := 1; w < len(s)-width; w++ {
-			r := 0.
+		for w := 1; w < len(s); w++ {
+			l, r := 0., 0.
+			if w+half-1 <= nbins-1 {
+				l = s[w+half-1]
+			}
 			if w-half >= 0 {
 				r = s[w-half]
 			}
-			o[w] = o[w-1] + (s[w+half-1]-r)/float64(width)
+			o[w] = o[w-1] + (l-r)/float64(width)
 		}
 		a.FmtA, a.FmtB = a.FmtB, a.FmtA
 		s, o = a.FmtA, a.FmtB
