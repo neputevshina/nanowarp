@@ -17,6 +17,8 @@ import (
 // WarperOverlap is the grain overlap factor for the warping part of the algorithm.
 const WarperOverlap = 6
 
+const defaultSparsity = 15
+
 type warper struct {
 	nfft   int     // DFT size, a composite of some small prime factors
 	nbuf   int     // Effective window size, nbuf<nfft
@@ -178,7 +180,7 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstrea
 		resets := n.root.opts.Resets
 		reset := resets >= -1 && scan.reverseReset(j)
 		fsh := 0.
-		esz := 10
+		esz := defaultSparsity
 		if nvls.Formant != nil {
 			fsh = twelveedo(nvls.Formant.Sample(ej))
 		}

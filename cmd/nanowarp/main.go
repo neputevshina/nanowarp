@@ -37,7 +37,7 @@ var to = flag.Float64("to", 1, "Target `BPM` or stretch factor if -from is not s
 var st = flag.Float64("st", 0, `Pitch shift in semitones.`)
 var fst = flag.Float64("fst", 0, `Formant shift in semitones.`)
 var pf = flag.Bool("pf", false, `Preserve formants.`)
-var fspr = flag.Int("fspr", 10, `Formant sparsity.`)
+var fspr = flag.Int("fspr", 15, `Formant sparsity.`)
 var onsets = flag.Bool("onsets", false, "Output displaced onsets only.")
 var resets = flag.Int("resets", 0, `Time and phase resets behavior.`)
 var q = flag.Int("q", 0, `Quality.`)
@@ -86,7 +86,7 @@ Basic usage:
 	Preserve formants while changing pitch.
   -fspr int
 	Sparsity (inverse of envelope) of formant shifting. Valid range is from 3 to 50.
-	Default is 10.
+	Default is 15.
   -timemap string
 	Path to timemap file in rubberband program format.
 	Each line is a pair of two integers, separated by space.
