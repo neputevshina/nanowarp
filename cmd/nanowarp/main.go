@@ -183,7 +183,7 @@ Debug:
   -flac
 	Not implemented. Output FLAC encoded file instead of float32 WAV.
   -picowarp
-	Preview behavior of Picowarp. Equivalent to “-q -1 -resets -2 -triplefix 1”
+	Preview behavior of Picowarp. Equivalent to “-q -1 -resets -2 -triplefix 2”
 `)
 	}
 	flag.Parse()
@@ -325,7 +325,7 @@ func main() {
 	if *picowarp {
 		*q = -1
 		*resets = -2
-		*triplefix = 1
+		*triplefix = 2
 	}
 
 	opts := nanowarp.DefaultOptions()
