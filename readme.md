@@ -173,9 +173,9 @@ but currently sounds best on audio data with aforementioned parameters.
 - [ ] Refactor the code to be easier to read: clearly differentiate 
       between inputs and ouputs in buffer-heavy code.
 -----
-- Use FGLA before the transients instead of tonal bypass. An implementation is somewhere in commit history and 
-  last time it failed probably because of breaking COLA. Now with correct dual window generation this 
-  shouldn't be a problem.
+- Use [Accelerated Griffin-Lim](https://arxiv.org/pdf/2306.12504) before the transients instead of tonal bypass. 
+  An implementation is somewhere in commit history and last time it failed probably because of breaking COLA. 
+  Now with correct dual window generation this shouldn't be a problem.
 - Idea: harmonic phase locking. Propagate phase vertically from detected ridges by harmonics. Dilated 
   traces (-if) will work perfectly for that.
 - Currently used onset detector is very good but this thing can always be improved. Please fix guitars.
