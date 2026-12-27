@@ -417,6 +417,18 @@ func (n *warper) fmtshift(M []float64, normal []complex128, fsh float64, width i
 			}
 			o[w] = o[w-1] + (l-r)/float64(width)
 		}
+		// half := func(w int) int { return (int(math.Sqrt(float64(width*width*w)/float64(nbins)))|1)/2 + 1 }
+		// o[0] = s[0]
+		// for w := 1; w < len(s); w++ {
+		// 	l, r := 0., 0.
+		// 	if w+half(w)-1 <= nbins-1 {
+		// 		l = s[w+half(w)-1]
+		// 	}
+		// 	if w-half(w) >= 0 {
+		// 		r = s[w-half(w-1)]
+		// 	}
+		// 	o[w] = o[w-1] + (l-r)/float64(width)
+		// }
 		a.FmtA, a.FmtB = a.FmtB, a.FmtA
 		s, o = a.FmtA, a.FmtB
 	}
