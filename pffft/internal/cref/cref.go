@@ -10,8 +10,6 @@ package cref
 #cgo CFLAGS: -O3
 #cgo LDFLAGS: -lm
 
-// pffft.c is also compiled by package pffft, so the non-static symbols are renamed
-// to avoid clashes at link time.
 #define validate_pffft_simd cref_validate_pffft_simd
 #define pffft_aligned_malloc cref_pffft_aligned_malloc
 #define pffft_aligned_free cref_pffft_aligned_free
@@ -28,71 +26,68 @@ package cref
 #define pffft_transform cref_pffft_transform
 #define pffft_transform_ordered cref_pffft_transform_ordered
 
-#include "../../pffft.c"
+#include <xmmintrin.h>
+#include "pffft.h"
+#define V(p) ((__m128*)(p))
 
-#define V(p) ((v4sf*)(p))
+ void c_vadd(const float *a, const float *b, float *out);
+ void c_vsub(const float *a, const float *b, float *out);
+ void c_vmul(const float *a, const float *b, float *out);
+ void c_vmadd(const float *a, const float *b, const float *c, float *out);
+ void c_svmul(float f, const float *v, float *out);
+ void c_ld_ps1(float f, float *out);
+ void c_interleave2(const float *in1, const float *in2, float *out1, float *out2);
+ void c_uninterleave2(const float *in1, const float *in2, float *out1, float *out2);
+ void c_vtranspose4(float *x);
+ void c_vswaphl(const float *a, const float *b, float *out);
+ void c_vcplxmul(float *ar, float *ai, const float *br, const float *bi);
+ void c_vcplxmulconj(float *ar, float *ai, const float *br, const float *bi);
 
-static void c_vadd(const float *a, const float *b, float *out) { *V(out) = VADD(*V(a), *V(b)); }
-static void c_vsub(const float *a, const float *b, float *out) { *V(out) = VSUB(*V(a), *V(b)); }
-static void c_vmul(const float *a, const float *b, float *out) { *V(out) = VMUL(*V(a), *V(b)); }
-static void c_vmadd(const float *a, const float *b, const float *c, float *out) { *V(out) = VMADD(*V(a), *V(b), *V(c)); }
-static void c_svmul(float f, const float *v, float *out) { *V(out) = SVMUL(f, *V(v)); }
-static void c_ld_ps1(float f, float *out) { *V(out) = LD_PS1(f); }
-static void c_interleave2(const float *in1, const float *in2, float *out1, float *out2) { INTERLEAVE2(*V(in1), *V(in2), *V(out1), *V(out2)); }
-static void c_uninterleave2(const float *in1, const float *in2, float *out1, float *out2) { UNINTERLEAVE2(*V(in1), *V(in2), *V(out1), *V(out2)); }
-static void c_vtranspose4(float *x) { VTRANSPOSE4(V(x)[0], V(x)[1], V(x)[2], V(x)[3]); }
-static void c_vswaphl(const float *a, const float *b, float *out) { *V(out) = VSWAPHL(*V(a), *V(b)); }
-static void c_vcplxmul(float *ar, float *ai, const float *br, const float *bi) { VCPLXMUL(*V(ar), *V(ai), *V(br), *V(bi)); }
-static void c_vcplxmulconj(float *ar, float *ai, const float *br, const float *bi) { VCPLXMULCONJ(*V(ar), *V(ai), *V(br), *V(bi)); }
+ void c_passf2(int ido, int l1, const float *cc, float *ch, const float *wa1, float fsign);
+ void c_passf3(int ido, int l1, const float *cc, float *ch, const float *wa1, const float *wa2, float fsign);
+ void c_passf4(int ido, int l1, const float *cc, float *ch, const float *wa1, const float *wa2, const float *wa3, float fsign);
+ void c_passf5(int ido, int l1, const float *cc, float *ch, const float *wa1, const float *wa2, const float *wa3, const float *wa4, float fsign);
 
-static void c_passf2(int ido, int l1, const float *cc, float *ch, const float *wa1, float fsign) { passf2_ps(ido, l1, V(cc), V(ch), wa1, fsign); }
-static void c_passf3(int ido, int l1, const float *cc, float *ch, const float *wa1, const float *wa2, float fsign) { passf3_ps(ido, l1, V(cc), V(ch), wa1, wa2, fsign); }
-static void c_passf4(int ido, int l1, const float *cc, float *ch, const float *wa1, const float *wa2, const float *wa3, float fsign) { passf4_ps(ido, l1, V(cc), V(ch), wa1, wa2, wa3, fsign); }
-static void c_passf5(int ido, int l1, const float *cc, float *ch, const float *wa1, const float *wa2, const float *wa3, const float *wa4, float fsign) { passf5_ps(ido, l1, V(cc), V(ch), wa1, wa2, wa3, wa4, fsign); }
-
-static void c_radf2(int ido, int l1, const float *cc, float *ch, const float *wa1) { radf2_ps(ido, l1, V(cc), V(ch), wa1); }
-static void c_radb2(int ido, int l1, const float *cc, float *ch, const float *wa1) { radb2_ps(ido, l1, V(cc), V(ch), wa1); }
-static void c_radf3(int ido, int l1, const float *cc, float *ch, const float *wa1, const float *wa2) { radf3_ps(ido, l1, V(cc), V(ch), wa1, wa2); }
-static void c_radb3(int ido, int l1, const float *cc, float *ch, const float *wa1, const float *wa2) { radb3_ps(ido, l1, V(cc), V(ch), wa1, wa2); }
-static void c_radf4(int ido, int l1, const float *cc, float *ch, const float *wa1, const float *wa2, const float *wa3) { radf4_ps(ido, l1, V(cc), V(ch), wa1, wa2, wa3); }
-static void c_radb4(int ido, int l1, const float *cc, float *ch, const float *wa1, const float *wa2, const float *wa3) { radb4_ps(ido, l1, V(cc), V(ch), wa1, wa2, wa3); }
-static void c_radf5(int ido, int l1, const float *cc, float *ch, const float *wa1, const float *wa2, const float *wa3, const float *wa4) { radf5_ps(ido, l1, V(cc), V(ch), wa1, wa2, wa3, wa4); }
-static void c_radb5(int ido, int l1, const float *cc, float *ch, const float *wa1, const float *wa2, const float *wa3, const float *wa4) { radb5_ps(ido, l1, V(cc), V(ch), wa1, wa2, wa3, wa4); }
+ void c_radf2(int ido, int l1, const float *cc, float *ch, const float *wa1);
+ void c_radb2(int ido, int l1, const float *cc, float *ch, const float *wa1);
+ void c_radf3(int ido, int l1, const float *cc, float *ch, const float *wa1, const float *wa2);
+ void c_radb3(int ido, int l1, const float *cc, float *ch, const float *wa1, const float *wa2);
+ void c_radf4(int ido, int l1, const float *cc, float *ch, const float *wa1, const float *wa2, const float *wa3);
+ void c_radb4(int ido, int l1, const float *cc, float *ch, const float *wa1, const float *wa2, const float *wa3);
+ void c_radf5(int ido, int l1, const float *cc, float *ch, const float *wa1, const float *wa2, const float *wa3, const float *wa4);
+ void c_radb5(int ido, int l1, const float *cc, float *ch, const float *wa1, const float *wa2, const float *wa3, const float *wa4);
 
 // the fft drivers return 0 if the result is in work1, 1 if it is in work2, -1 otherwise
-static int which(const v4sf *r, const float *work1, const float *work2) {
-	if (r == V(work1)) { return 0; }
-	if (r == V(work2)) { return 1; }
-	return -1;
-}
-static int c_rfftf1(int n, const float *in, float *work1, float *work2, const float *wa, const int *ifac) { return which(rfftf1_ps(n, V(in), V(work1), V(work2), wa, ifac), work1, work2); }
-static int c_rfftb1(int n, const float *in, float *work1, float *work2, const float *wa, const int *ifac) { return which(rfftb1_ps(n, V(in), V(work1), V(work2), wa, ifac), work1, work2); }
-static int c_cfftf1(int n, const float *in, float *work1, float *work2, const float *wa, const int *ifac, int isign) { return which(cfftf1_ps(n, V(in), V(work1), V(work2), wa, ifac, isign), work1, work2); }
+ int which(const __m128 *r, const float *work1, const float *work2);
 
-static int c_decompose(int n, int *ifac, const int *ntryh) { return decompose(n, ifac, ntryh); }
-static void c_rffti1(int n, float *wa, int *ifac) { rffti1_ps(n, wa, ifac); }
-static void c_cffti1(int n, float *wa, int *ifac) { cffti1_ps(n, wa, ifac); }
+ int c_rfftf1(int n, const float *in, float *work1, float *work2, const float *wa, const int *ifac);
+ int c_rfftb1(int n, const float *in, float *work1, float *work2, const float *wa, const int *ifac);
+ int c_cfftf1(int n, const float *in, float *work1, float *work2, const float *wa, const int *ifac, int isign);
 
-static int setup_n(PFFFT_Setup *s) { return s->N; }
-static int setup_ncvec(PFFFT_Setup *s) { return s->Ncvec; }
-static int setup_ifac(PFFFT_Setup *s, int i) { return s->ifac[i]; }
-static float *setup_e(PFFFT_Setup *s) { return s->e; }
-static float *setup_twiddle(PFFFT_Setup *s) { return s->twiddle; }
-static int ifac_max_size(void) { return IFAC_MAX_SIZE; }
+ int c_decompose(int n, int *ifac, const int *ntryh);
+ void c_rffti1(int n, float *wa, int *ifac);
+ void c_cffti1(int n, float *wa, int *ifac);
+
+ int setup_n(PFFFT_Setup *s);
+ int setup_ncvec(PFFFT_Setup *s);
+ int setup_ifac(PFFFT_Setup *s, int i);
+ float *setup_e(PFFFT_Setup *s);
+ float *setup_twiddle(PFFFT_Setup *s);
+ int ifac_max_size(void);
 
 // out points one past the last vector written, as in reversed_copy itself
-static void c_reversed_copy(int n, const float *in, int in_stride, float *out) { reversed_copy(n, V(in), in_stride, V(out)); }
-static void c_unreversed_copy(int n, const float *in, float *out, int out_stride) { unreversed_copy(n, V(in), V(out), out_stride); }
+ void c_reversed_copy(int n, const float *in, int in_stride, float *out);
+ void c_unreversed_copy(int n, const float *in, float *out, int out_stride);
 
-static void c_cplx_finalize(int ncvec, const float *in, float *out, const float *e) { pffft_cplx_finalize(ncvec, V(in), V(out), V(e)); }
-static void c_cplx_preprocess(int ncvec, const float *in, float *out, const float *e) { pffft_cplx_preprocess(ncvec, V(in), V(out), V(e)); }
-static void c_real_finalize_4x4(const float *in0, const float *in1, const float *in, const float *e, float *out) { pffft_real_finalize_4x4(V(in0), V(in1), V(in), V(e), V(out)); }
-static void c_real_finalize(int ncvec, const float *in, float *out, const float *e) { pffft_real_finalize(ncvec, V(in), V(out), V(e)); }
-static void c_real_preprocess_4x4(const float *in, const float *e, float *out, int first) { pffft_real_preprocess_4x4(V(in), V(e), V(out), first); }
-static void c_real_preprocess(int ncvec, const float *in, float *out, const float *e) { pffft_real_preprocess(ncvec, V(in), V(out), V(e)); }
-static void c_transform_internal(PFFFT_Setup *s, const float *in, float *out, float *scratch, int forward, int ordered) {
-	pffft_transform_internal(s, in, out, V(scratch), forward ? PFFFT_FORWARD : PFFFT_BACKWARD, ordered);
-}
+ void c_cplx_finalize(int ncvec, const float *in, float *out, const float *e);
+ void c_cplx_preprocess(int ncvec, const float *in, float *out, const float *e);
+ void c_real_finalize_4x4(const float *in0, const float *in1, const float *in, const float *e, float *out);
+ void c_real_finalize(int ncvec, const float *in, float *out, const float *e);
+ void c_real_preprocess_4x4(const float *in, const float *e, float *out, int first);
+ void c_real_preprocess(int ncvec, const float *in, float *out, const float *e);
+ void c_transform_internal(PFFFT_Setup *s, const float *in, float *out, float *scratch, int forward, int ordered);
+
+
 */
 import "C"
 
