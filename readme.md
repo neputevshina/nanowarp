@@ -77,9 +77,11 @@ to get the list of available options.
 - It really hates detecting transients in guitars. Bass guitars too. Expect smudged attacks sometimes.
 - Interruptions. Most noticeable on speedups of full songs without drums and long vocals, like *Макsим — Отпускаю* to 0.75x.
   You can exchange time accuracy for less interrupts by greatly increasing transient length `-tl` from 6 to e.g. 10 or 12.
-  Two possible fixes:
+  Possible fixes:
   - On shrinks make analysis hop size constant and change synthesis hop size. Requires generating dual windows on the fly.
   - Just increase the overlap on shrinks twice.
+  - Read and analyze grains as for N*X stretch coefficient, where this result is the nearest value greater than 1, and drop every
+    Nth frame.
 - On default -tl: tempo swinging due to large transient bypass size. Try *monica.com — frog* at the end.
 - On small -tl: microtransient sharpness losses on tonal material. Pure vocals are totally smudged. 
   Comically bad result on fast-tempo cymbals (e.g. *TOMORA — SOMEWHERE ELSE* ca. 2:50), 
@@ -174,8 +176,9 @@ but currently sounds best on audio data with aforementioned parameters.
       between inputs and ouputs in buffer-heavy code.
 -----
 - Use [Accelerated Griffin-Lim](https://arxiv.org/pdf/2306.12504) before the transients instead of tonal bypass. 
-  An implementation is somewhere in commit history and last time it failed probably because of breaking COLA. 
-  Now with correct dual window generation this shouldn't be a problem.
+  An implementation is somewhere in commit history (probably around late spring-early summer 2026) 
+  and last time it failed probably because of breaking COLA. Now with correct dual window generation 
+  this shouldn't be a problem.
 - Idea: harmonic phase locking. Propagate phase vertically from detected ridges by harmonics. Dilated 
   traces (-if) will work perfectly for that.
 - Currently used onset detector is very good but this thing can always be improved. Please fix guitars.
