@@ -7,7 +7,6 @@ import (
 	"slices"
 
 	"github.com/neputevshina/nanowarp/dspio"
-	"github.com/neputevshina/pffft"
 )
 
 // sfscale is the number of log-mapped bins in [detector.superflux].
@@ -24,7 +23,7 @@ type detector struct {
 	fs    int
 	m     *mediator[float64, bang]
 
-	fft *pffft.PFFFT
+	fft Fourier
 
 	bendtabl, bendtabr []int
 
@@ -37,12 +36,15 @@ type dbufs struct {
 }
 
 func detectorNew(nfft, fs, nch int, onsetevery int, nanowarp *Nanowarp) (n *detector) {
-	nfft = pffft.NearestNfft(nfft)
+	fft := nanowarp.opts.MakeFFT(nfft)
+
+	nfft = fft.Len()
 	nbuf := nfft
 	nbins := nfft/2 + 1
 	olap := 16
 
 	n = &detector{
+		fft:   fft,
 		root:  nanowarp,
 		nfft:  nfft,
 		nbins: nbins,
@@ -56,8 +58,6 @@ func detectorNew(nfft, fs, nch int, onsetevery int, nanowarp *Nanowarp) (n *dete
 	niemitalo(n.a.Wf)
 	copy(n.a.Wr, n.a.Wf)
 	slices.Reverse(n.a.Wr)
-
-	n.fft = pffft.NewFFT(nfft)
 
 	// Pre-generate mappings to avoid using expensive exp and log.
 	n.bendtabl = make([]int, nbins)

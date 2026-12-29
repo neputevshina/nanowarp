@@ -21,6 +21,10 @@ type Nanowarp struct {
 
 // Options contains configuration options for Nanowarp.
 type Options struct {
+	// Factory for custom FFT backend to use instead of default.
+	// Can round nfft to the nearest supported by backend size.
+	MakeFFT func(nfft int) Fourier `json:"-"`
+
 	// Output scaled onsets only.
 	Onsets bool
 
@@ -162,25 +166,24 @@ func DefaultOptions() (opts Options) {
 }
 
 // New creates a new time-scale modification process object.
-func New(samplerate int, channels int, opts Options) (n *Nanowarp) {
-	n = new(channels, samplerate, &opts)
-	n.opts = opts
+func New(samplerate int, channels int, options Options) (n *Nanowarp) {
+	n = &Nanowarp{
+		opts: options,
+		fs:   samplerate,
+		nch:  channels,
+	}
 
-	return
-}
-
-func new(channels int, samplerate int, opts *Options) (n *Nanowarp) {
-	n = &Nanowarp{}
-	n.fs = samplerate
-	n.nch = channels
+	if n.opts.MakeFFT == nil {
+		n.opts.MakeFFT = makefft
+	}
 	scale := func(x float64) int {
 		e := int(math.Ceil(x * float64(samplerate) / 48000))
 		e = e + (WarperOverlap-e%WarperOverlap)%WarperOverlap // Quantize by warper overlap.
 		return e
 	}
 
-	n.warper = warperNew(scale(float64(opts.BaseNFFT)), 2, channels, n)
-	n.detector = detectorNew(scale(1024), samplerate, channels, opts.PickingMs, n)
+	n.warper = warperNew(scale(float64(n.opts.BaseNFFT)), 2, channels, n)
+	n.detector = detectorNew(scale(1024), samplerate, channels, n.opts.PickingMs, n)
 
 	return
 }
@@ -292,6 +295,15 @@ func (n *Nanowarp) projectProcess(method string, r dspio.GrainReadSeeker, w dspi
 	}
 	wg.Wait()
 	return
+}
+
+// Fourier describes a generic real-valued Discrete Fourier Transform algorithm.
+//
+// It is based on gonum.org/v1/gonum/dsp/fourier package.
+type Fourier interface {
+	Coefficients(dst []complex128, seq []float64) []complex128
+	Sequence(dst []float64, coeff []complex128) []float64
+	Len() int
 }
 
 // bodgeScanner is a two-ended pipe for converting sequentially read

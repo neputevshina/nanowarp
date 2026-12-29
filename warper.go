@@ -9,7 +9,6 @@ import (
 
 	"github.com/neputevshina/nanowarp/dspio"
 	"github.com/neputevshina/nanowarp/oscope"
-	"github.com/neputevshina/pffft"
 	"gonum.org/v1/gonum/cmplxs"
 	"gonum.org/v1/gonum/floats"
 )
@@ -30,7 +29,7 @@ type warper struct {
 
 	root *Nanowarp
 
-	fft *pffft.PFFFT
+	fft Fourier
 
 	// PGHI-related
 	arm     []bool    // Done mask
@@ -64,9 +63,11 @@ type wbufs struct {
 }
 
 func warperNew(nbuf, osamp, nch int, nanowarp *Nanowarp) (n *warper) {
-	nfft := pffft.NearestNfft(nbuf * osamp)
+	fft := nanowarp.opts.MakeFFT(nbuf * osamp)
+	nfft := fft.Len()
 	nbuf = nfft / osamp
 	n = &warper{
+		fft:    fft,
 		nfft:   nfft,
 		nbins:  nfft/2 + 1,
 		nbuf:   nbuf,
@@ -92,7 +93,6 @@ func warperNew(nbuf, osamp, nch int, nanowarp *Nanowarp) (n *warper) {
 	n.norm = float64(nfft) * float64(n.olap) * n.wgain
 
 	n.heap = make(hp, n.nbins)
-	n.fft = pffft.NewFFT(nfft)
 	n.heap = make(hp, 2*n.nbins) // 2 for future and past.
 	n.parrows = make([][2]int, 0, n.nbins*2)
 	n.arrows = make([][2]int, 0, n.nbins*2)

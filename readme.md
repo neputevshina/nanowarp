@@ -175,6 +175,7 @@ but currently sounds best on audio data with aforementioned parameters.
 - [ ] Refactor the code to be easier to read: clearly differentiate 
       between inputs and ouputs in buffer-heavy code.
 -----
+- Rewrite both PFFFT and nanowarp to [avo](https://github.com/mmcloughlin/avo). Figure out what to do with aarch64.
 - Use [Accelerated Griffin-Lim](https://arxiv.org/pdf/2306.12504) before the transients instead of tonal bypass. 
   An implementation is somewhere in commit history (probably around late spring-early summer 2026) 
   and last time it failed probably because of breaking COLA. Now with correct dual window generation 
