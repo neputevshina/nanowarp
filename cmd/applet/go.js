@@ -1,4 +1,5 @@
 const wasmmem = new WebAssembly.Memory({initial: 100, maximum: 1000, shared: true})
+let pffftinst = null
 
 class AudioBufferGrainSeeker {
 	constructor(ab) {
@@ -41,13 +42,16 @@ class PFFFT {
 }
 
 const makefft = async (nfft) => {
-	const {instance} = await WebAssembly.instantiateStreaming(
-		fetch("pffft.wasm"), { 
-			js: { mem: wasmmem },
-			wasi_snapshot_preview1: { // Emscripten is a cocksucker.
-				fd_close: () => 0,
-				fd_write: () => 0,
-				fd_seek: () => 0 }})
-	return new PFFFT(instance, nfft)
+	if (!pffftinst) {
+		const {instance} = await WebAssembly.instantiateStreaming(
+			fetch("pffft.wasm"), { 
+				js: { mem: wasmmem },
+				wasi_snapshot_preview1: { // Emscripten is a cocksucker.
+					fd_close: () => 0,
+					fd_write: () => 0,
+					fd_seek: () => 0 }})
+		pffftinst = instance
+	}
+	return new PFFFT(pffftinst, nfft)
 }
 

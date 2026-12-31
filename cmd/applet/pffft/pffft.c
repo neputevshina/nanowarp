@@ -1239,7 +1239,7 @@ PFFFT_Setup *pffft_new_setup(int N, pffft_transform_t transform) {
   }
   if (N > (1<<26)) {
     // higher values of N will make you enter in the integer overflow world...
-    assert(0);
+    goto error;
     return 0;
   }
   s = (PFFFT_Setup*)malloc(sizeof(PFFFT_Setup));
@@ -1282,8 +1282,8 @@ PFFFT_Setup *pffft_new_setup(int N, pffft_transform_t transform) {
   return s;
 
 error:
-  pffft_destroy_setup(s); s = 0;
-  return s;
+  pffft_destroy_setup(s);
+  return NULL;
 }
 
 
