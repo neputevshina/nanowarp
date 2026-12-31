@@ -1246,8 +1246,8 @@ PFFFT_Setup *pffft_new_setup(int N, pffft_transform_t transform) {
   /* unfortunately, the fft size must be a multiple of 16 for complex FFTs
      and 32 for real FFTs -- a lot of stuff would need to be rewritten to
      handle other cases (or maybe just switch to a scalar fft, I don't know..) */
-  if (transform == PFFFT_REAL) { assert((N%(2*SIMD_SZ*SIMD_SZ))==0 && N>0); }
-  if (transform == PFFFT_COMPLEX) { assert((N%(SIMD_SZ*SIMD_SZ))==0 && N>0); }
+  if (transform == PFFFT_REAL && (N%(2*SIMD_SZ*SIMD_SZ))==0 && N>0) { goto error; }
+  if (transform == PFFFT_COMPLEX && (N%(SIMD_SZ*SIMD_SZ))==0 && N>0) { goto error; }
   //assert((N % 32) == 0);
   s->N = N;
   s->transform = transform;
@@ -1276,9 +1276,13 @@ PFFFT_Setup *pffft_new_setup(int N, pffft_transform_t transform) {
   /* check that N is decomposable with allowed prime factors */
   for (k=0, m=1; k < s->ifac[1]; ++k) { m *= s->ifac[2+k]; }
   if (m != N/SIMD_SZ) {
-    pffft_destroy_setup(s); s = 0;
+    goto error;
   }
 
+  return s;
+
+error:
+  pffft_destroy_setup(s); s = 0;
   return s;
 }
 
