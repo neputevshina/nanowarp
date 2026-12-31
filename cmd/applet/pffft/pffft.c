@@ -1246,8 +1246,8 @@ PFFFT_Setup *pffft_new_setup(int N, pffft_transform_t transform) {
   /* unfortunately, the fft size must be a multiple of 16 for complex FFTs
      and 32 for real FFTs -- a lot of stuff would need to be rewritten to
      handle other cases (or maybe just switch to a scalar fft, I don't know..) */
-  if (transform == PFFFT_REAL && (N%(2*SIMD_SZ*SIMD_SZ))==0 && N>0) { goto error; }
-  if (transform == PFFFT_COMPLEX && (N%(SIMD_SZ*SIMD_SZ))==0 && N>0) { goto error; }
+  if (transform == PFFFT_REAL && !((N%(2*SIMD_SZ*SIMD_SZ))==0 && N>0)) { goto error; }
+  if (transform == PFFFT_COMPLEX && !((N%(SIMD_SZ*SIMD_SZ))==0 && N>0)) { goto error; }
   //assert((N % 32) == 0);
   s->N = N;
   s->transform = transform;
