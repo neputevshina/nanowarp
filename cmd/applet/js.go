@@ -177,7 +177,8 @@ func (j *jsGrainSeeker) NchRead() int { return j.nch }
 var _ dspio.GrainSeeker = &jsGrainSeeker{}
 
 type jsSignalWriter struct {
-	nch int
+	blocksize int
+	nch       int
 
 	bufs      []*jsf32array
 	floatcast js.Value
@@ -190,14 +191,15 @@ func NewJsSignalWriter(jssignalwriter js.Value) dspio.SignalWriter {
 	j := &jsSignalWriter{
 		gs: jssignalwriter,
 	}
-	j.nch = j.gs.Call("nchRead").Int()
+	j.nch = j.gs.Call("nchWrite").Int()
 	j.bufs = make([]*jsf32array, j.nch)
+	j.blocksize = j.gs.Get("blocksize").Int()
 	j.floatcast = js.Global().New("Array", j.nch)
 	for ch := range j.nch {
-		j.bufs[ch] = makejsfloat32array(32000)
+		j.bufs[ch] = makejsfloat32array(j.blocksize)
 		j.floatcast.SetIndex(ch, j.bufs[ch].Float32Array)
 	}
-	j.floatbuf = make([]float32, 32000)
+	j.floatbuf = make([]float32, j.blocksize)
 	return j
 }
 
@@ -212,7 +214,7 @@ func (j *jsSignalWriter) SignalWrite(prr error, buf [][]float64) (n int, err err
 		j.bufs[ch].upload(j.floatbuf)
 	}
 
-	o := j.gs.Call("signalWrite", len(buf[0]), j.floatcast)
+	o := j.gs.Call("signalWrite", j.floatcast)
 	jn, jerr := o.Index(0).Int(), o.Index(1).String()
 	if jerr == "eof" {
 		return jn, io.EOF
