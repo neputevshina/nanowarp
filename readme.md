@@ -12,16 +12,22 @@ go get github.com/neputevshina/nanowarp
 
 ## nanowarp CLI: Installation and usage
 
-Please note that `@latest` installs the last tagged version (e.g. v0.5.4), not the latest commit in master.
+Please note that `@latest` installs the last tagged version (e.g. v0.8.4), not the latest commit in master.
+
+**Installation without cgo is possible, but not recommended, as the performance will suffer significantly.**
 
 ### Linux
-1. Install [Go](https://go.dev/).
+You are expected to have a working C compiler in your system.
+
+1. Install [Go](https://go.dev/). Installing from package managers is not recommended.
 2. In terminal
 ```
 CGO_ENABLED=1 go install github.com/neputevshina/nanowarp/cmd/nanowarp@latest
 ```
 
 ### Windows
+This is the optimal way to get a fast build without installing a multi-gigabyte Visual Studio.
+
 1. Install [MSYS2](https://www.msys2.org/).
 2. Open “UCRT64” application.
 3. Install gcc and go.
@@ -38,6 +44,10 @@ Use UCRT64 command prompt each time you need to use `nanowarp`
 (paths in msys2 use forward slashes and C:\ is `/c/`). 
 For use in `cmd.exe`/Powershell add GOBIN of this environment 
 (typically `C:\msys64\home\user\go\bin`) to your Windows' [PATH](https://www.java.com/en/download/help/path.html).
+
+As mentioned above, it is entierly possible to install nanowarp without cgo.
+In this case you can use a native Windows Go installation and install it through 
+cmd/Powershell without `CGO_ENABLED=1`.
 
 ### macOS
 Install Xcode, then follow Linux guide.
