@@ -12,6 +12,7 @@ import (
 
 const four = int(unsafe.Sizeof(float32(0)))
 
+// jsf32array is a float32 buffer shared with JavaScript.
 type jsf32array struct {
 	ArrayBuffer  js.Value
 	Float32Array js.Value
@@ -62,11 +63,23 @@ func NewJsFFT(jsmakefft js.Value, nfft int) nanowarp.Fourier {
 
 func (j *jsFFT) Coefficients(dst []complex128, seq []float64) []complex128 {
 	nfft := j.Len()
+	if len(seq) != nfft {
+		panic(`jsFFT: length of seq must be equal to nfft`)
+	}
+	if dst == nil {
+		dst = make([]complex128, nfft/2+1)
+	}
+	if len(dst) != nfft/2+1 {
+		panic(`jsFFT: dst is not nil and it's length is not nfft/2+1`)
+	}
+
 	for i := range seq {
 		j.conv[i] = float32(seq[i])
 	}
 	j.a.upload(j.conv)
+
 	j.fft.Call("enfft", j.a.Float32Array, j.b.Float32Array)
+
 	j.b.download(j.conv)
 	for i := 0; i < nfft; i += 2 {
 		dst[i/2] = complex(float64(j.conv[i]), float64(j.conv[i+1]))
@@ -79,6 +92,16 @@ func (j *jsFFT) Coefficients(dst []complex128, seq []float64) []complex128 {
 
 func (j *jsFFT) Sequence(dst []float64, coeff []complex128) []float64 {
 	nfft := j.Len()
+	if len(coeff) != nfft/2+1 {
+		panic(`jsFFT: length of coeff must be equal to nfft/2+1`)
+	}
+	if dst == nil {
+		dst = make([]float64, nfft)
+	}
+	if len(dst) != nfft {
+		panic(`jsFFT: dst is not nil and it's length is not nfft`)
+	}
+
 	// Pack DC and Nyquist to bin 0.
 	coeff[0] = complex(real(coeff[0]), real(coeff[nfft/2]))
 	for i := 0; i < nfft; i += 2 {
@@ -86,7 +109,9 @@ func (j *jsFFT) Sequence(dst []float64, coeff []complex128) []float64 {
 		j.conv[i+1] = float32(imag(coeff[i/2]))
 	}
 	j.b.upload(j.conv)
+
 	j.fft.Call("defft", j.b, j.a)
+
 	j.a.download(j.conv)
 	for i := range nfft {
 		dst[i] = float64(j.conv[i])
@@ -132,10 +157,12 @@ func (j *jsGrainSeeker) GrainSeek(prr error, offset int64, out [][]float64) erro
 	if prr != nil {
 		return prr
 	}
+
 	e := j.gs.Call("grainSeek", offset, len(out[0]), j.floatcast).String()
 	if e != "" {
 		return errors.New(e)
 	}
+
 	for ch := range j.NchRead() {
 		_ = j.bufs[ch].download(j.floatbuf)
 		for w := range len(out[0]) {
@@ -184,11 +211,13 @@ func (j *jsSignalWriter) SignalWrite(prr error, buf [][]float64) (n int, err err
 		}
 		j.bufs[ch].upload(j.floatbuf)
 	}
+
 	o := j.gs.Call("signalWrite", len(buf[0]), j.floatcast)
 	jn, jerr := o.Index(0).Int(), o.Index(1).String()
 	if jerr == "eof" {
 		return jn, io.EOF
 	}
+
 	return jn, errors.New(jerr)
 }
 
