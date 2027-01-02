@@ -1,10 +1,12 @@
 package nanowarp
 
 import (
+	"context"
 	"math"
 	"sync"
 
 	"github.com/neputevshina/nanowarp/dspio"
+	"golang.org/x/sync/errgroup"
 )
 
 // Nanowarp is a time-scale modification algorithm.
@@ -203,18 +205,19 @@ type Lengther interface {
 //		nanowarp.Bp(1000, +1),
 //		nanowarp.Bp(2000, -2),
 //		nanowarp.Bp(3000, 0)}
-func (n *Nanowarp) Process(r dspio.GrainReadSeeker, w dspio.SignalWriter, phasor *Phasor, nvl Envelopes) {
-	_ = n.projectProcess("process", r, w, phasor, &nvl, false)
+func (n *Nanowarp) Process(ctx context.Context, r dspio.GrainSeeker, w dspio.SignalWriter, phasor *Phasor, nvl Envelopes) error {
+	_, err := n.projectProcess(ctx, "process", r, w, phasor, &nvl, false)
+	return err
 }
 
 // Project detects transients in a stream and returns a rescaled to the original length stretch coefficient
 // envelope plan.
-func (n *Nanowarp) Project(r dspio.GrainReadSeeker, phasor *Phasor, nvl Envelopes, outputTimescale bool) (coeffs *Envelope) {
-	return n.projectProcess("project", r, nil, phasor, &nvl, outputTimescale)
+func (n *Nanowarp) Project(ctx context.Context, r dspio.GrainSeeker, phasor *Phasor, nvl Envelopes, outputTimescale bool) (coeffs *Envelope, err error) {
+	return n.projectProcess(ctx, "project", r, nil, phasor, &nvl, outputTimescale)
 }
 
-func (n *Nanowarp) projectProcess(method string, r dspio.GrainReadSeeker, w dspio.SignalWriter,
-	phasor *Phasor, nvls *Envelopes, outputTimescale bool) (coeffs *Envelope) {
+func (n *Nanowarp) projectProcess(ctx context.Context, method string, r dspio.GrainSeeker, w dspio.SignalWriter,
+	phasor *Phasor, nvls *Envelopes, outputTimescale bool) (coeffs *Envelope, err error) {
 	noresamp := nvls.Pitch == nil
 	var resamp *Phasor
 	if !noresamp {
@@ -223,7 +226,7 @@ func (n *Nanowarp) projectProcess(method string, r dspio.GrainReadSeeker, w dspi
 
 	po, pi := dspio.GoPipe(2)
 	po1, pi1 := dspio.GoPipe(r.NchRead())
-	wg := sync.WaitGroup{}
+	wg, _ := errgroup.WithContext(ctx)
 	onsc := make(chan Onset)
 	phsc := make(chan Phasorpoint)
 
@@ -233,44 +236,38 @@ func (n *Nanowarp) projectProcess(method string, r dspio.GrainReadSeeker, w dspi
 	}
 
 	if n.opts.Resets == -2 {
-		wg.Go(func() {
+		wg.Go(func() error {
 			n.unwarpedPhasorStream(phasor, resamp, phsc)
+			return nil
 		})
 	} else {
-		wg.Go(func() {
-			err := n.detector.noveltyCurveProcess(r, pi)
-			if err != nil {
-				panic(err)
-			}
-			pi.Close()
+		wg.Go(func() error {
+			defer pi.Close()
+			return n.detector.noveltyCurveProcess(ctx, r, pi)
 		})
-		wg.Go(func() {
-			err := n.detector.dilatePeakSelectProcess(po, nil, onsc)
-			if err != nil {
-				panic(err)
-			}
+		wg.Go(func() error {
+			return n.detector.dilatePeakSelectProcess(ctx, po, nil, onsc)
 		})
-		wg.Go(func() {
+		wg.Go(func() error {
 			n.bendPhasorStream(phasor, resamp, phsc, onsc)
+			return nil
 		})
 	}
 	switch method {
 	case `process`:
-		wg.Go(func() {
+		wg.Go(func() error {
 			grw := dspio.NewRegularToOfflineGrainWriter(n.warper.nbuf, n.warper.hop, ww)
-			n.warper.process(r, grw, phsc, resamp, resamp.elems[len(resamp.elems)-1].I, nvls)
+			n.warper.process(ctx, r, grw, phsc, resamp, resamp.elems[len(resamp.elems)-1].I, nvls)
 			pi1.Close() // Useless if noresamp, closes ww if not.
+			return nil
 		})
 		if !noresamp {
-			wg.Go(func() {
-				err := resampleProcess(po1, w, resamp)
-				if err != nil {
-					panic(err)
-				}
+			wg.Go(func() error {
+				return resampleProcess(ctx, po1, w, resamp)
 			})
 		}
 	case `project`:
-		wg.Go(func() {
+		wg.Go(func() error {
 			bps := []Breakpoint{}
 			php := []Phasorpoint{}
 			for p := range phsc {
@@ -291,9 +288,10 @@ func (n *Nanowarp) projectProcess(method string, r dspio.GrainReadSeeker, w dspi
 				return p
 			})
 			coeffs, _ = NewEnvelope(bps)
+			return nil
 		})
 	}
-	wg.Wait()
+	err = wg.Wait()
 	return
 }
 

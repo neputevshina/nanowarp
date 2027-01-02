@@ -1,6 +1,7 @@
 package nanowarp
 
 import (
+	"context"
 	"io"
 	"math"
 
@@ -11,7 +12,7 @@ import (
 // and has <-120dB of aliasing under 10 kHz and mirrors the region above that threshold.
 //
 // Occasional ≈-70dB artifacts due to phasor rounding errors are present.
-func resampleProcess(rd dspio.SignalReader, wr dspio.SignalWriter, phasor *Phasor) error {
+func resampleProcess(ctx context.Context, rd dspio.SignalReader, wr dspio.SignalWriter, phasor *Phasor) error {
 	// SLOP: Opus 5.5 helped to fix this into working state.
 	// 	 None of this code is generated.
 	const maxstretch = 32
@@ -30,6 +31,16 @@ func resampleProcess(rd dspio.SignalReader, wr dspio.SignalWriter, phasor *Phaso
 	var err error
 	prevblocksize := blocksize
 	for {
+		select {
+		case <-ctx.Done():
+			err = ctx.Err()
+			if err == context.Canceled {
+				err = nil
+			}
+			return err
+		default:
+		}
+
 		for ch := range nch {
 			copy(in[ch][:nfilt-1], in[ch][prevblocksize:])
 			knife[ch] = in[ch][nfilt-1:]

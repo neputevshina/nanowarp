@@ -1,6 +1,7 @@
 package nanowarp
 
 import (
+	"context"
 	"io"
 	"math"
 	"math/cmplx"
@@ -73,7 +74,7 @@ func detectorNew(nfft, fs, nch int, onsetevery int, nanowarp *Nanowarp) (n *dete
 	return
 }
 
-func (n *detector) noveltyCurveProcess(ar dspio.GrainSeeker, aw dspio.SignalWriter) (err error) {
+func (n *detector) noveltyCurveProcess(ctx context.Context, ar dspio.GrainSeeker, aw dspio.SignalWriter) (err error) {
 	// gr := dspio.NewOfflineGrainReader(n.nfft, n.hop, ar)
 	gw := dspio.NewOfflineOfflineGrainWriter(n.nfft, n.hop, aw)
 	gs := make([][]float64, n.nch)
@@ -85,6 +86,16 @@ func (n *detector) noveltyCurveProcess(ar dspio.GrainSeeker, aw dspio.SignalWrit
 	fl := make([]float64, n.nbuf)
 	i := int64(0)
 	for {
+		select {
+		case <-ctx.Done():
+			err = ctx.Err()
+			if err == context.Canceled {
+				err = nil
+			}
+			return err
+		default:
+		}
+
 		n.root.seekmux.Lock()
 		err = ar.GrainSeek(nil, i, gs)
 		n.root.seekmux.Unlock()
@@ -109,7 +120,7 @@ func (n *detector) noveltyCurveProcess(ar dspio.GrainSeeker, aw dspio.SignalWrit
 	// This function is expected to exit when io.EOF is encountered.
 }
 
-func (n *detector) dilatePeakSelectProcess(ar dspio.SignalReader, aw dspio.SignalWriter, ons chan Onset) (err error) {
+func (n *detector) dilatePeakSelectProcess(ctx context.Context, ar dspio.SignalReader, aw dspio.SignalWriter, ons chan Onset) (err error) {
 	step := int(float64(n.m.maxN)) | 1 + 1
 	hop := step / 2
 	gr := dspio.NewOfflineGrainReader(step, hop, ar)
@@ -129,6 +140,16 @@ func (n *detector) dilatePeakSelectProcess(ar dspio.SignalReader, aw dspio.Signa
 		defer close(ons)
 	}
 	for {
+		select {
+		case <-ctx.Done():
+			err = ctx.Err()
+			if err == context.Canceled {
+				err = nil
+			}
+			return err
+		default:
+		}
+
 		_, err := gr.GrainRead(nil, gs)
 		if err != nil {
 			if err == io.EOF {

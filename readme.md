@@ -160,7 +160,7 @@ but currently sounds best on audio data with aforementioned parameters.
 
 
 ## Notes and todo
-- [ ] context.Context in each process.
+- [x] context.Context in each process.
 - [ ] Phasor and Envelope are GrainSeekers.
 - [x] Parallel detection and warping.
 - [ ] Speed-up and improve the frequency response of the resampler.

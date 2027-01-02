@@ -52,13 +52,15 @@ type jsFFT struct {
 	fft  js.Value
 }
 
-func NewJsFFT(jsmakefft js.Value, nfft int) nanowarp.Fourier {
-	j := &jsFFT{}
-	j.fft = jsmakefft.Invoke(nfft)
-	j.a = makejsfloat32array(nfft)
-	j.b = makejsfloat32array(nfft)
-	j.conv = make([]float32, nfft)
-	return j
+func NewJsMakeFFT(jsmakefft js.Value) func(nfft int) nanowarp.Fourier {
+	return func(nfft int) nanowarp.Fourier {
+		j := &jsFFT{}
+		j.fft = jsmakefft.Invoke(nfft)
+		j.a = makejsfloat32array(nfft)
+		j.b = makejsfloat32array(nfft)
+		j.conv = make([]float32, nfft)
+		return j
+	}
 }
 
 func (j *jsFFT) Coefficients(dst []complex128, seq []float64) []complex128 {
@@ -226,3 +228,14 @@ func (j *jsSignalWriter) SignalWrite(prr error, buf [][]float64) (n int, err err
 func (j *jsSignalWriter) NchWrite() int { return j.nch }
 
 var _ dspio.SignalWriter = &jsSignalWriter{}
+
+// func NanowarpJs(samplerate, nch int, jsgrainseeker, jssignalwriter, jsmakefft js.Value) {
+// 	gs := NewJsGrainSeeker(jsgrainseeker)
+// 	sw := NewJsSignalWriter(jssignalwriter)
+
+// 	opts := nanowarp.DefaultOptions()
+// 	opts.MakeFFT = NewJsMakeFFT(jsmakefft)
+// 	nw := nanowarp.New(samplerate, nch, opts)
+
+// 	nw.Process(gs, sw, )
+// }

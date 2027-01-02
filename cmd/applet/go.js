@@ -1,3 +1,4 @@
+// Let's hope that shared between Go runtime and emscripten's malloc memory won't shoot me in the foot.
 const wasmmem = new WebAssembly.Memory({initial: 100, maximum: 1000, shared: true})
 let pffftinst = null
 

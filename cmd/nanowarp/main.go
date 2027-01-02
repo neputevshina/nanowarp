@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -349,6 +350,9 @@ func main() {
 		pb := startProgress(os.Stderr, float64(props.Samplerate))
 		go func() {
 			for bp := range pch {
+				if bp.Current == bp.End {
+					close(pch)
+				}
 				pb.Set(bp.Current, bp.End)
 				fmt.Fprint(os.Stderr, " ", bp.Process)
 			}
@@ -371,7 +375,10 @@ func main() {
 		}
 		wsr.Rewind()
 
-		nvlp := tsm.Project(&withlength{wsr}, phasor, nvls, *project == `o`)
+		nvlp, err := tsm.Project(context.Background(), &withlength{wsr}, phasor, nvls, *project == `o`)
+		if err != nil {
+			panic(err)
+		}
 		nvlp.Mutate(func(bs []nanowarp.Breakpoint) []nanowarp.Breakpoint {
 			for _, b := range bs {
 				fmt.Printf("%d\t%f\n", uint64(b.J), 1/b.V)
@@ -431,7 +438,10 @@ func main() {
 
 	wsr.Rewind()
 	// Warping.
-	tsm.Process(&withlength{wsr}, wsw, phasor, nvls)
+	err = tsm.Process(context.Background(), &withlength{wsr}, wsw, phasor, nvls)
+	if err != nil {
+		panic(err)
+	}
 
 	err = wsw.Close()
 	if err != nil {

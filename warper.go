@@ -1,6 +1,7 @@
 package nanowarp
 
 import (
+	"context"
 	"io"
 	"math"
 	"math/bits"
@@ -103,7 +104,9 @@ func warperNew(nbuf, osamp, nch int, nanowarp *Nanowarp) (n *warper) {
 	return
 }
 
-func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstream chan Phasorpoint, resamp *Phasor, endj float64, nvls *Envelopes) error {
+func (n *warper) process(ctx context.Context, in dspio.GrainSeeker, out *dspio.GrainWriter,
+	scanstream chan Phasorpoint, resamp *Phasor, endj float64, nvls *Envelopes) error {
+
 	nch := in.NchRead()
 
 	get := func() [][]float64 { return make2[float64](nch, n.nbuf) }
@@ -118,9 +121,6 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstrea
 			Current: 0,
 			End:     endj,
 			Process: `Warping`}
-		defer func() {
-			close(progress)
-		}()
 	}
 	var err, srr error
 	init := true
@@ -131,6 +131,16 @@ func (n *warper) process(in dspio.GrainSeeker, out *dspio.GrainWriter, scanstrea
 	})
 	hop := float64(n.hop)
 	for oj := -n.nbuf / 2; err == nil; oj += n.hop {
+		select {
+		case <-ctx.Done():
+			err = ctx.Err()
+			if err == context.Canceled {
+				err = nil
+			}
+			return err
+		default:
+		}
+
 		j := float64(oj)
 		if j > scan.elems[len(scan.elems)-1].J {
 			scan.Mutate(func(p []Phasorpoint) []Phasorpoint {
